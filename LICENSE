@@ -1,24 +1,98 @@
-This is free and unencumbered software released into the public domain.
+OPPWIRE PROPRIETARY LICENSE
 
-Anyone is free to copy, modify, publish, use, compile, sell, or
-distribute this software, either in source code form or as a compiled
-binary, for any purpose, commercial or non-commercial, and by any
-means.
+Copyright (c) 2026 Chethan Yadav and Priya Yadav. All rights reserved.
 
-In jurisdictions that recognize copyright laws, the author or authors
-of this software dedicate any and all copyright interest in the
-software to the public domain. We make this dedication for the benefit
-of the public at large and to the detriment of our heirs and
-successors. We intend this dedication to be an overt act of
-relinquishment in perpetuity of all present and future rights to this
-software under copyright law.
+1. OWNERSHIP
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
-OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
-ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
-OTHER DEALINGS IN THE SOFTWARE.
+   Oppwire (the "Software") includes all source code, documentation, designs,
+   models, datasets, configuration, assets, names, logos and any other
+   material in this repository, in every form and at every stage of
+   development. The Software is a private asset owned jointly by its
+   collaborators:
 
-For more information, please refer to <https://unlicense.org>
+     - Chethan Yadav (GitHub: chethanyadav456)
+     - Priya Yadav (GitHub: prriyayadav)
+
+   (together, the "Owners"). No ownership interest is transferred to anyone
+   by access to, or possession of, the Software.
+
+2. NO LICENSE GRANTED
+
+   The Software is not open source. Except as stated in Section 3, no
+   license or right is granted, expressly or by implication, estoppel or
+   otherwise. Without prior written permission from both Owners, you may not:
+
+   a. use, run, build or deploy the Software;
+   b. copy, reproduce or mirror the Software or any part of it;
+   c. modify, adapt, translate or create derivative works from it;
+   d. distribute, publish, sublicense, sell, rent, lease or lend it;
+   e. use it to train, fine-tune or evaluate any machine learning model;
+   f. remove or alter any copyright, ownership or license notice;
+   g. use the Oppwire name, logo or branding for any purpose.
+
+3. PERMITTED ACCESS
+
+   Access is limited to the Owners and to people the Owners have explicitly
+   authorised in writing (for example, invited repository collaborators).
+   Authorised people may use the Software only for the purpose of working on
+   the Oppwire project, under the Owners' direction, and only for as long as
+   the authorisation lasts.
+
+4. CONTRIBUTIONS
+
+   The project is not open to outside contributions. If the Owners accept a
+   contribution from an authorised person, the contributor assigns to the
+   Owners all rights in that contribution, or grants the Owners a perpetual,
+   worldwide, irrevocable, royalty-free license to use, modify and
+   sublicense it, unless a separate written agreement says otherwise.
+
+5. CONFIDENTIALITY
+
+   The Software, its design, roadmap and any non-public information about
+   it are confidential. Do not disclose them to anyone not authorised under
+   Section 3.
+
+6. THIRD-PARTY COMPONENTS
+
+   The Software is planned to depend on third-party software and models
+   (for example Tauri, SQLite, faster-whisper, Tesseract, GLiNER, SetFit,
+   ffmpeg and yt-dlp). Those components stay under their own licenses and are
+   not covered by this license. You are responsible for complying with them.
+
+7. THIRD-PARTY PLATFORMS
+
+   The Software may read content from third-party platforms. Nothing in this
+   license permits you to breach any platform's terms of service. Use is for
+   personal use on your own accounts, and you alone are responsible for how
+   you use it.
+
+8. TERMINATION
+
+   Any authorisation under Section 3 ends automatically if you breach this
+   license, or when the Owners withdraw it. On termination you must stop
+   using the Software and delete all copies in your possession.
+
+9. DISCLAIMER OF WARRANTY
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. THE SOFTWARE IS IN
+   EARLY DEVELOPMENT AND IS NOT READY FOR USE.
+
+10. LIMITATION OF LIABILITY
+
+    TO THE FULLEST EXTENT PERMITTED BY LAW, THE OWNERS ARE NOT LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR
+    OTHERWISE, ARISING FROM OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+11. FUTURE LICENSING
+
+    The Owners may, jointly and at their sole discretion, relicense the
+    Software, including under an open-source license. Any such change takes
+    effect only when published in this file by both Owners, and applies from
+    that point forward.
+
+12. CONTACT
+
+    For permission requests, contact the Owners through their GitHub
+    profiles: chethanyadav456 and prriyayadav.
