@@ -1,0 +1,87 @@
+from conftest import EXT_ID, make_post
+
+
+def test_auth_required(client, admin):
+    body = {"posts": [make_post()]}
+    assert client.post("/ingest", json=body).status_code == 401
+    assert client.post("/ingest", json=body, headers={"Authorization": "Bearer junk"}).status_code == 401
+    assert client.post("/ingest", json=body, headers=admin).status_code == 401  # admin token is not a device token
+    assert client.post("/ingest", json=body, headers={"Authorization": "Basic abc"}).status_code == 401
+
+
+def test_revoked_token_rejected(client, admin, dev):
+    assert client.post("/ingest", json={"posts": []}, headers=dev).status_code == 200
+    did = client.get("/admin/devices", headers=admin).json()[0]["id"]
+    assert client.delete(f"/admin/devices/{did}", headers=admin).status_code == 204
+    assert client.post("/ingest", json={"posts": []}, headers=dev).status_code == 401
+    assert client.delete("/admin/devices/999", headers=admin).status_code == 404
+
+
+def test_ingest_idempotent(client, dev, admin):
+    body = {"posts": [make_post(1), make_post(2)]}
+    assert client.post("/ingest", json=body, headers=dev).json() == {"accepted": 2, "duplicates": 0}
+    assert client.post("/ingest", json=body, headers=dev).json() == {"accepted": 0, "duplicates": 2}
+    assert len(client.get("/admin/posts", headers=admin).json()["items"]) == 2
+
+
+def test_duplicates_within_one_request(client, dev):
+    body = {"posts": [make_post(1), make_post(1), make_post(2)]}
+    assert client.post("/ingest", json=body, headers=dev).json() == {"accepted": 2, "duplicates": 1}
+
+
+def test_same_native_id_different_source_is_distinct(client, dev):
+    body = {"posts": [make_post(1), make_post(1, source="linkedin")]}
+    assert client.post("/ingest", json=body, headers=dev).json()["accepted"] == 2
+
+
+def test_reingest_updates_content_and_version(client, dev, admin):
+    client.post("/ingest", json={"posts": [make_post(1)]}, headers=dev)
+    client.post("/ingest", json={"posts": [make_post(1, text="edited", extractor_version="2")]}, headers=dev)
+    item = client.get("/admin/posts", headers=admin).json()["items"][0]
+    assert item["text"] == "edited" and item["extractor_version"] == "2"
+
+
+def test_max_200(client, dev):
+    assert client.post("/ingest", json={"posts": [make_post(i) for i in range(200)]}, headers=dev).status_code == 200
+    assert client.post("/ingest", json={"posts": [make_post(i) for i in range(201)]}, headers=dev).status_code == 422
+
+
+def test_validation_errors(client, dev):
+    bad = [
+        make_post(source="myspace"),
+        make_post(native_id=""),
+        make_post(url="javascript:alert(1)"),
+        make_post(media=[{"type": "image", "url": "data:text/html,x"}]),
+        make_post(extractor_version=""),
+        make_post(text="x" * 20_001),
+        make_post(posted_at="not a date"),
+    ]
+    for p in bad:
+        assert client.post("/ingest", json={"posts": [p]}, headers=dev).status_code == 422, p
+    assert client.post("/ingest", json={}, headers=dev).status_code == 422
+
+
+def test_one_invalid_post_rejects_whole_batch(client, dev, admin):
+    r = client.post("/ingest", json={"posts": [make_post(1), make_post(2, source="bad")]}, headers=dev)
+    assert r.status_code == 422
+    assert client.get("/admin/posts", headers=admin).json()["items"] == []
+
+
+def test_updates_last_seen(client, dev, admin):
+    assert client.get("/admin/devices", headers=admin).json()[0]["last_seen_at"] is None
+    client.post("/ingest", json={"posts": []}, headers=dev)
+    assert client.get("/admin/devices", headers=admin).json()[0]["last_seen_at"] is not None
+
+
+def test_naive_timestamps_treated_as_utc(client, dev, admin):
+    client.post("/ingest", json={"posts": [make_post(1, posted_at="2026-01-02T03:04:05")]}, headers=dev)
+    assert client.get("/admin/posts", headers=admin).json()["items"][0]["posted_at"].startswith("2026-01-02T03:04:05")
+
+
+def test_cors(client):
+    ok = client.options("/ingest", headers={"Origin": f"chrome-extension://{EXT_ID}",
+                                            "Access-Control-Request-Method": "POST"})
+    assert ok.headers["access-control-allow-origin"] == f"chrome-extension://{EXT_ID}"
+    for origin in ("chrome-extension://someoneelse", "https://evil.example"):
+        r = client.options("/ingest", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
+        assert "access-control-allow-origin" not in r.headers
