@@ -21,7 +21,7 @@ export function until(iso: string | null | undefined, now = Date.now()): { daysL
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
-const TZ = new Intl.DateTimeFormat('en', { timeZoneName: 'short' });
+const TZ = new Intl.DateTimeFormat('en-IN', { timeZoneName: 'short' });
 
 /** Absolute date for the detail panel: "Fri 18 Dec, 23:59 IST". */
 export function absDate(iso: string): string {

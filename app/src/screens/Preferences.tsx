@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import { useStore } from '../data/store';
+import { useTheme, type ThemePref } from '../lib/theme';
+import { BoostRule, Button, ChipInput, Dialog, EmptyState, RadioGroup, Slider, TextField } from '../ui';
+
+export function Preferences() {
+  const { prefs, setPrefs, rules, setRules } = useStore();
+  const { pref, setPref } = useTheme();
+  const [adding, setAdding] = useState(false);
+  const field = (key: keyof typeof prefs) => ({ value: prefs[key], onChange: (v: string[]) => setPrefs({ ...prefs, [key]: v }) });
+  return (
+    <div className="screen">
+      <div className="screen__head"><h1 className="title-lg">Preferences</h1></div>
+
+      <section className="section" aria-label="What to surface">
+        <h2 className="overline">What to surface</h2>
+        <div className="panel panel--pad form">
+          <ChipInput label="Keywords" placeholder="Add a keyword" hint="Press Enter to add. Posts that match rank higher." {...field('keywords')} />
+          <ChipInput label="Topics" placeholder="Add a topic" {...field('topics')} />
+          <ChipInput label="Locations" placeholder="Add a city" {...field('locations')} />
+          <ChipInput label="Role types" placeholder="Add a role" {...field('roleTypes')} />
+        </div>
+      </section>
+
+      <section className="section" aria-label="What to hide">
+        <h2 className="overline">What to hide</h2>
+        <div className="panel panel--pad form">
+          <ChipInput label="Blocked authors" tone="block" placeholder="Add an author" hint="Their posts never appear in lists." {...field('blockedAuthors')} />
+          <ChipInput label="Blocked keywords" tone="block" placeholder="Add a keyword" {...field('blockedKeywords')} />
+        </div>
+      </section>
+
+      <section className="section" aria-label="Boost rules">
+        <div className="section__head"><h2 className="overline">Boost rules</h2><span className="spacer" /><Button size="sm" icon="plus" onClick={() => setAdding(true)}>Add rule</Button></div>
+        {rules.length ? (
+          <div className="panel">
+            {rules.map((r) => (
+              <BoostRule key={r.id} condition={r.condition} boost={r.boost} matches={r.matches} disabled={r.disabled}
+                onToggle={(on) => setRules(rules.map((x) => (x.id === r.id ? { ...x, disabled: !on } : x)))} onDelete={() => setRules(rules.filter((x) => x.id !== r.id))} />
+            ))}
+          </div>
+        ) : <EmptyState icon="sliders-horizontal" title="No boost rules">Rules raise or lower a post's priority when its text matches.</EmptyState>}
+        <p className="body-sm screen__sub">Rules and the topic, location and role lists are saved on this device. The backend uses keywords and blocked keywords today.</p>
+      </section>
+
+      <section className="section" aria-label="Appearance">
+        <h2 className="overline">Theme</h2>
+        <RadioGroup label="Theme" value={pref} onChange={(v) => setPref(v as ThemePref)} options={[
+          { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System', hint: 'Follows your operating system.' }]} />
+      </section>
+      {adding ? <AddRule onClose={() => setAdding(false)} onAdd={(r) => { setRules([...rules, r]); setAdding(false); }} /> : null}
+    </div>
+  );
+}
+
+function AddRule({ onClose, onAdd }: { onClose: () => void; onAdd: (r: { id: string; condition: string; boost: number; matches: number; disabled: boolean }) => void }) {
+  const [condition, setCondition] = useState('');
+  const [boost, setBoost] = useState(1);
+  const valid = condition.trim().length > 0;
+  return (
+    <Dialog size="sm" title="Add boost rule" description="Raise or lower priority when a post matches." onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} onClick={() => onAdd({ id: `r${Date.now()}`, condition: condition.trim(), boost, matches: 0, disabled: false })}>Add rule</Button></>}>
+      <div className="form">
+        <TextField label="Condition" placeholder="location is Hyderabad" value={condition} onChange={(e) => setCondition(e.target.value)} />
+        <Slider label="Priority change" min={-3} max={3} value={boost} onChange={setBoost} format={(v) => (v > 0 ? `+${v}` : String(v))} />
+      </div>
+    </Dialog>
+  );
+}

@@ -7,6 +7,8 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 
 export function Dialog({ title, description, children, footer, size, onClose, contained }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
 
   // Modal behaviour: focus moves in, Tab stays inside, Esc closes, focus returns to the opener.
   useEffect(() => {
@@ -14,7 +16,7 @@ export function Dialog({ title, description, children, footer, size, onClose, co
     const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose?.(); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); close.current?.(); return; }
       if (e.key !== 'Tab' || !box.current) return;
       const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
       if (!items.length) return;
@@ -25,7 +27,7 @@ export function Dialog({ title, description, children, footer, size, onClose, co
     };
     document.addEventListener('keydown', onKey, true);
     return () => { document.removeEventListener('keydown', onKey, true); opener?.focus?.(); };
-  }, [contained, onClose]);
+  }, [contained]);
 
   return (
     <div className={cx('ow-backdrop', contained && 'ow-backdrop--contained')}>

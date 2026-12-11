@@ -1,0 +1,82 @@
+import type { Category, IconName, Source } from '../ui';
+
+export type { Category, Source };
+
+export interface Post {
+  id: string;
+  source: Source;
+  author: string;
+  title?: string;
+  summary: string;
+  text: string;
+  category: Category;
+  priority: 1 | 2 | 3 | 4 | 5;
+  /** ISO timestamp of the deadline or start time, if the classifier found one. */
+  deadline: string | null;
+  deadlineVerb: 'Closes' | 'Starts';
+  location?: string;
+  seenAt: string;
+  url: string | null;
+  tags: string[];
+  media: { kind: 'image' | 'video'; alt: string }[];
+  classifier: { provider: string; model: string | null; confidence: number | null; matched: string[]; boosts: string[] } | null;
+  error: string | null;
+}
+
+/** Per-post state the user sets. No backend endpoint stores it yet, so it lives in local settings. */
+export interface PostFlags { saved?: boolean; dismissed?: boolean; done?: boolean; seen?: boolean; notes?: string }
+
+export type Health = 'ok' | 'degraded' | 'broken';
+
+export interface SourceInfo { source: Source; enabled: boolean; lastSynced: string; postsToday: number; health: Health; healthLabel?: string }
+
+export interface PairedBrowser { id: number | string; name: string; meta: string; online: boolean; lastSeen: string; current: boolean }
+
+export type ProviderId = 'off' | 'claude_cli' | 'anthropic' | 'openai_compat' | 'ollama';
+
+export interface Provider {
+  id: ProviderId;
+  name: string;
+  description: string;
+  icon: IconName;
+  /** Post text leaves this machine. */
+  cloud: boolean;
+  /** Takes an API key held in the OS keychain by the backend. */
+  keyed: boolean;
+  defaultModel: string;
+  defaultBaseUrl: string;
+}
+
+export interface BoostRule { id: string; condition: string; boost: number; matches: number; disabled: boolean }
+
+export interface Preferences {
+  keywords: string[];
+  topics: string[];
+  locations: string[];
+  roleTypes: string[];
+  blockedAuthors: string[];
+  blockedKeywords: string[];
+}
+
+export interface LlmSettings {
+  provider: ProviderId;
+  model: string;
+  base_url: string;
+  batch_size: number;
+  priority_threshold: number;
+  confidence_threshold: number;
+  max_batches_per_hour: number;
+  timeout_seconds: number;
+  prefs: { interests: string[]; avoid: string[] };
+}
+
+export interface LlmView {
+  settings: LlmSettings;
+  has_key: Record<string, boolean>;
+  worker: { last_run_at: number | null; last_error: string | null; classified_total: number; batches_last_hour: number; paused_for_seconds: number };
+}
+
+export interface LlmTestResult {
+  health: { provider: string; ok: boolean; message: string };
+  test: { ran: boolean; ok?: boolean; error?: string | null; latency_ms?: number };
+}

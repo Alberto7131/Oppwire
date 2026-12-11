@@ -1,0 +1,144 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import * as backend from './backend';
+import { DEFAULT_PREFS, MOCK_BROWSERS, MOCK_POSTS, MOCK_RULES, MOCK_SOURCES } from './fixtures';
+import type { BoostRule, PairedBrowser, Post, PostFlags, Preferences, SourceInfo } from './types';
+import { getSetting, setSetting } from '../lib/settings';
+
+/** Dev toggles so every state is reachable without breaking the real thing. */
+export type DevState = 'normal' | 'empty' | 'loading' | 'offline' | 'extractor' | 'ai-error' | 'syncing' | 'caught-up' | 'not-paired';
+
+export interface ToastItem { id: number; title: string; body?: string; tone?: 'neutral' | 'ok' | 'warn' | 'error'; undo?: () => void }
+
+interface Store {
+  mode: 'live' | 'mock';
+  setMode: (m: 'live' | 'mock') => void;
+  connection: 'connecting' | 'online' | 'offline';
+  retryIn: number;
+  backendError: string | null;
+  posts: Post[];
+  postsLoading: boolean;
+  flags: Record<string, PostFlags>;
+  setFlag: (id: string, patch: PostFlags) => void;
+  devices: PairedBrowser[];
+  refreshDevices: () => Promise<PairedBrowser[]>;
+  removeDevice: (id: number | string) => Promise<void>;
+  sources: SourceInfo[];
+  setSourceEnabled: (s: SourceInfo['source'], on: boolean) => void;
+  prefs: Preferences;
+  setPrefs: (p: Preferences) => void;
+  rules: BoostRule[];
+  setRules: (r: BoostRule[]) => void;
+  aiError: string | null;
+  setAiError: (e: string | null) => void;
+  dev: DevState;
+  setDev: (d: DevState) => void;
+  toasts: ToastItem[];
+  toast: (t: Omit<ToastItem, 'id'>) => void;
+  dismissToast: (id: number) => void;
+}
+
+const Ctx = createContext<Store | null>(null);
+export const useStore = (): Store => {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useStore outside StoreProvider');
+  return s;
+};
+
+const POLL_MS = 15_000;
+const RETRY_S = 12;
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState<'live' | 'mock'>(backend.inTauri() ? 'live' : 'mock');
+  const [connection, setConnection] = useState<Store['connection']>(backend.inTauri() ? 'connecting' : 'online');
+  const [retryIn, setRetryIn] = useState(RETRY_S);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [livePosts, setLivePosts] = useState<Post[]>([]);
+  const [postsLoading, setPostsLoading] = useState(mode === 'live');
+  const [flags, setFlags] = useState<Record<string, PostFlags>>(() => getSetting('postFlags', {}));
+  const [liveDevices, setLiveDevices] = useState<PairedBrowser[]>([]);
+  const [mockDevices, setMockDevices] = useState<PairedBrowser[]>(MOCK_BROWSERS);
+  const [sources, setSources] = useState<SourceInfo[]>(MOCK_SOURCES);
+  const [prefs, setPrefsState] = useState<Preferences>(() => getSetting('prefs', DEFAULT_PREFS));
+  const [rules, setRulesState] = useState<BoostRule[]>(() => getSetting('rules', MOCK_RULES));
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [dev, setDev] = useState<DevState>('normal');
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const seq = useRef(0);
+  const live = mode === 'live';
+
+  // ---- connection + polling (live mode only) ----
+  const refreshDevices = useCallback(async () => {
+    if (!live) return mockDevices;
+    const d = await backend.fetchDevices();
+    setLiveDevices(d);
+    return d;
+  }, [live, mockDevices]);
+
+  useEffect(() => {
+    if (!live) { setConnection('online'); setPostsLoading(false); return; }
+    let stop = false;
+    const stopRef = { current: () => {} };
+    (async () => {
+      try { await backend.connect(); } catch (e) { if (!stop) { setBackendError(String((e as Error).message ?? e)); setConnection('offline'); } return; }
+      const tick = async () => {
+        if (stop) return;
+        if (!(await backend.health())) { setConnection('offline'); return; }
+        try {
+          const [p, d, llm] = await Promise.all([backend.fetchPosts(), backend.fetchDevices(), backend.getLlm()]);
+          if (stop) return;
+          setLivePosts(p); setLiveDevices(d); setAiError(llm.worker.last_error);
+          setConnection('online'); setBackendError(null);
+        } catch (e) { if (!stop) { setConnection('offline'); setBackendError(String((e as Error).message)); } }
+        setPostsLoading(false);
+      };
+      await tick();
+      const id = setInterval(tick, POLL_MS);
+      const cd = setInterval(() => setRetryIn((n) => (n <= 1 ? RETRY_S : n - 1)), 1000);
+      stopRef.current = () => { clearInterval(id); clearInterval(cd); };
+    })();
+    return () => { stop = true; stopRef.current(); };
+  }, [live]);
+
+  // ---- local user state ----
+  const setFlag = useCallback((id: string, patch: PostFlags) => {
+    setFlags((f) => { const next = { ...f, [id]: { ...f[id], ...patch } }; setSetting('postFlags', next); return next; });
+  }, []);
+  const setPrefs = useCallback((p: Preferences) => {
+    setPrefsState(p); setSetting('prefs', p);
+    // The backend only knows interests and avoid today: keywords and blocked keywords map onto those.
+    if (live && connection === 'online') {
+      backend.getLlm().then((v) => backend.putLlm({ ...v.settings, prefs: { interests: p.keywords.slice(0, 20), avoid: p.blockedKeywords.slice(0, 20) } })).catch(() => {});
+    }
+  }, [live, connection]);
+  const setRules = useCallback((r: BoostRule[]) => { setRulesState(r); setSetting('rules', r); }, []);
+  const setSourceEnabled = useCallback((s: SourceInfo['source'], on: boolean) => setSources((xs) => xs.map((x) => (x.source === s ? { ...x, enabled: on } : x))), []);
+
+  const removeDevice = useCallback(async (id: number | string) => {
+    if (live) { await backend.revokeDevice(id); await refreshDevices(); } else setMockDevices((d) => d.filter((x) => x.id !== id));
+  }, [live, refreshDevices]);
+
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const toast = useCallback((t: Omit<ToastItem, 'id'>) => {
+    const id = ++seq.current;
+    setToasts((xs) => [...xs, { ...t, id }]);
+    setTimeout(() => dismissToast(id), t.undo ? 8000 : 5000);
+  }, [dismissToast]);
+
+  // ---- dev-state overrides applied on top of the real data ----
+  const posts = useMemo(() => {
+    if (dev === 'empty' || dev === 'not-paired') return [];
+    if (dev === 'caught-up') return (live ? livePosts : MOCK_POSTS).map((p) => ({ ...p, priority: Math.min(p.priority, 3) as Post['priority'], deadline: null }));
+    return live ? livePosts : MOCK_POSTS;
+  }, [dev, live, livePosts]);
+
+  const devices = dev === 'not-paired' ? [] : live ? liveDevices : mockDevices;
+  const srcs = useMemo(() => (dev === 'extractor' ? sources.map((s) => (s.source === 'linkedin' ? { ...s, health: 'degraded' as const } : s.source === 'x' ? { ...s, health: 'broken' as const } : s)) : sources), [dev, sources]);
+
+  const value: Store = {
+    mode, setMode, connection: dev === 'offline' ? 'offline' : connection, retryIn, backendError, posts, postsLoading: dev === 'loading' || postsLoading, flags, setFlag,
+    devices, refreshDevices, removeDevice, sources: srcs, setSourceEnabled, prefs, setPrefs, rules, setRules,
+    aiError: dev === 'ai-error' ? 'Claude Code CLI is not logged in. Run `claude login` on this machine.' : aiError, setAiError,
+    dev: dev === 'syncing' ? 'syncing' : dev, setDev, toasts, toast, dismissToast,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
