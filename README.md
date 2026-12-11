@@ -7,15 +7,23 @@
 
 <p align="center"><strong>Your feeds, filtered into opportunities.</strong></p>
 
-> 🚧 Early development: not ready for use. Nothing is built yet; this README describes the plan.
+> 🚧 Early development: not ready for general use. The browser extension, local backend and desktop UI exist and run together, but most UI screens still show mock data and nothing is packaged for release. Sections marked *planned* are not built yet.
 
-Oppwire is a planned self-hosted desktop app that reads your social feeds and turns them into a categorised, prioritised stream of the events, opportunities and new ideas you would otherwise miss.
+Oppwire is a self-hosted desktop app that reads your social feeds and turns them into a categorised, prioritised stream of the events, opportunities and new ideas you would otherwise miss.
 
 ## Why Oppwire
 
 Useful information is buried in noisy feeds. It is spread across platforms, hidden in videos and images, and repeated in slightly different forms. Keeping up means doomscrolling, or checking several news sites and blogs by hand.
 
 Oppwire will do that reading for you, on your own machine, and show you what matters and why. It only informs: no application tracking, no automatic actions.
+
+## What works today
+
+- Chrome extension (Manifest V3) that reads posts as you scroll Instagram, LinkedIn, X and YouTube, queues them offline and sends them to the local backend
+- One-time pairing code to link the extension to the desktop app; devices can be revoked
+- Local backend (FastAPI + SQLite) that ingests posts and classifies them as opportunity, event, concept, news or noise, with a priority from 1 to 5
+- Pluggable classifier: off, built-in rules, Claude Code CLI, Anthropic API, OpenAI-compatible API or Ollama. API keys are kept in the OS keychain
+- Tauri desktop app (React + Vite) with Today, Feed, Calendar, Sources, AI Settings and Preferences screens, a command palette and keyboard shortcuts
 
 ## Features (planned)
 
@@ -29,7 +37,9 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 - Desktop notifications above a threshold you set
 - Works without an LLM; an optional LLM plugin is planned for nicer summaries
 
-## How it works
+## How it works (planned)
+
+This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; the media pipeline and the local-model engine are not built yet.
 
 ```mermaid
 flowchart LR
@@ -76,19 +86,19 @@ flowchart LR
 ## Privacy
 
 - Local-first: everything runs on your own machine.
-- No server, no account, no data leaves your computer.
-- Your logged-in sessions stay on your machine.
-- The optional LLM plugin is off by default. If you turn it on, you choose Ollama (local) or your own API key. The core never depends on it.
-- Models are downloaded on first run.
+- No Oppwire server, no account. The backend listens on `127.0.0.1` only and accepts requests only from the paired extension and the app.
+- Your logged-in sessions stay in your own browser.
+- The classifier is off by default. If you turn it on, you choose a local option (built-in rules, Ollama, Claude Code CLI) or your own API key. With a hosted provider, post text is sent to that provider. The core never depends on it.
+- Planned: models are downloaded on first run.
 
 ## Sources
 
 | Source | Collection method | Status |
 | --- | --- | --- |
-| YouTube | Data API + captions | v1 |
-| Instagram | In-app webview with your own session, browser extension as fallback | v1 |
-| LinkedIn | In-app webview with your own session, browser extension as fallback | v1 |
-| X | In-app webview with your own session, browser extension as fallback | v1 |
+| YouTube | Browser extension (Data API + captions planned) | Extractor built |
+| Instagram | Browser extension | Extractor built |
+| LinkedIn | Browser extension | Extractor built |
+| X | Browser extension | Extractor built |
 | Telegram | To be decided | Planned later |
 | Discord | To be decided | Planned later |
 | Email newsletters | To be decided | Planned later |
@@ -98,9 +108,16 @@ Not planned for v1: WhatsApp, application tracker, multi-user or sync, alerts ou
 
 ## Tech stack
 
-- **Desktop app:** Tauri
-- **Sidecar:** Python (collectors, media pipeline, engine), listening on localhost only
-- **Storage:** SQLite with sqlite-vec and FTS5
+Built:
+
+- **Desktop app:** Tauri 2, React 18 + Vite + TypeScript
+- **Backend (Tauri sidecar):** Python 3.12, FastAPI, SQLAlchemy + Alembic, SQLite, listening on localhost only
+- **Collector:** Chrome extension, Manifest V3, plain JavaScript
+- **Classification:** pluggable LLM providers with a rule-based fallback
+
+Planned:
+
+- **Storage:** sqlite-vec and FTS5
 - **Media:** faster-whisper, Tesseract, ffmpeg, yt-dlp
 - **NLP:** GLiNER, local embeddings, SetFit
 
@@ -108,13 +125,37 @@ Not planned for v1: WhatsApp, application tracker, multi-user or sync, alerts ou
 
 Build order:
 
-- [ ] Core: Tauri shell, Python sidecar, SQLite schema, collector interface, engine
-- [ ] Collectors: YouTube, then Instagram, LinkedIn, X
+- [x] Core: Tauri shell, Python sidecar, SQLite schema, ingest API
+- [x] Collectors: browser extension for YouTube, Instagram, LinkedIn, X
+- [x] Pluggable LLM classification with a built-in fallback
+- [ ] Connect the UI screens to real data (most still use mock data)
 - [ ] Media pipeline
 - [ ] Own classifier and feedback loop
-- [ ] Full app UI and packaging (installers, optional LLM plugin)
+- [ ] Packaging polish: code signing, auto-update, installers for more platforms
 
 Later: Telegram, Discord, email newsletters, opportunity sites.
+
+## Development
+
+Requirements: Node 22+, Rust (via rustup), Python 3.12 with [uv](https://docs.astral.sh/uv/).
+
+```sh
+# Desktop app + backend (starts vite and the Python backend for you)
+cd app && npm install
+PATH=$HOME/.cargo/bin:$PATH npm run dev
+
+# Tests
+cd backend && uv run pytest
+cd app && npm test
+cd extension && npm test
+
+# Release build: freezes the backend with PyInstaller, then bundles the app (.app and .dmg)
+cd app && npm run tauri:build
+```
+
+Load the extension from `extension/` via `chrome://extensions` (Developer mode, Load unpacked), then generate a pairing code in the app and enter it in the extension's options page.
+
+Both `npm run dev` and `tauri build` fail if `app/src-tauri/binaries/oppwire-backend-<target-triple>` is missing. `npm run sidecar` builds the real one; for dev only, an empty file with that name is enough (`touch app/src-tauri/binaries/oppwire-backend-aarch64-apple-darwin` on Apple Silicon). The build is unsigned.
 
 ## Responsible use
 
