@@ -1,0 +1,8 @@
+{
+  "postNode": "ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer",
+  "link": "a#video-title-link, a#video-title, a#thumbnail",
+  "idPattern": "(?:[?&]v=|/shorts/)([\\w-]{6,})",
+  "title": "#video-title",
+  "channel": "ytd-channel-name a, #channel-name a",
+  "snippet": ".metadata-snippet-text, #description-text"
+}

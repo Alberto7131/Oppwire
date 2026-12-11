@@ -1,0 +1,9 @@
+{
+  "postNode": "article[data-testid='tweet']",
+  "text": "[data-testid='tweetText']",
+  "user": "[data-testid='User-Name']",
+  "time": "time[datetime]",
+  "image": "[data-testid='tweetPhoto'] img",
+  "video": "[data-testid='videoPlayer'] video",
+  "statusPath": "/status/(\\d+)"
+}
