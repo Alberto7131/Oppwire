@@ -1,0 +1,99 @@
+// Talks to the local Python backend. The Rust shell captures the one-time admin token and hands (port, token) over `backend_info`.
+import { invoke } from '@tauri-apps/api/core';
+import type { LlmSettings, LlmTestResult, LlmView, PairedBrowser, Post } from './types';
+import { relAgo } from '../lib/time';
+
+export const inTauri = (): boolean => '__TAURI_INTERNALS__' in window;
+
+interface Conn { base: string; token: string }
+let conn: Conn | null = null;
+
+type Info = { port: number } & ({ status: 'starting' } | { status: 'ready'; token: string } | { status: 'failed'; error: string });
+
+/** Resolves once the shell reports the backend ready. Throws if it failed to start. */
+export async function connect(): Promise<void> {
+  for (;;) {
+    const info = await invoke<Info>('backend_info');
+    if (info.status === 'failed') throw new Error(info.error);
+    if (info.status === 'ready') { conn = { base: `http://127.0.0.1:${info.port}`, token: info.token }; return; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+export async function health(): Promise<boolean> {
+  if (!conn) return false;
+  try {
+    const r = await fetch(`${conn.base}/health`);
+    return ((await r.json()) as { ok?: boolean }).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (!conn) throw new Error('Backend is not connected');
+  const r = await fetch(conn.base + path, {
+    method: init.method ?? 'GET',
+    headers: { Authorization: `Bearer ${conn.token}`, ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  if (!r.ok) {
+    let msg = `HTTP ${r.status}`;
+    try {
+      const d = ((await r.json()) as { detail?: unknown }).detail;
+      if (typeof d === 'string') msg = d;
+    } catch { /* keep the status text */ }
+    throw new Error(msg);
+  }
+  return (r.status === 204 ? null : await r.json()) as T;
+}
+
+// ---- posts ----
+interface RawPost {
+  id: string; source: Post['source']; author: string; text: string; url: string | null; seen_at: string; media: { type: string }[];
+  classification: null | { provider: string; model: string | null; summary: string; category: Post['category']; priority: number; deadline: string | null; tags: string[]; confidence: number | null; error: string | null };
+}
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+
+function toPost(r: RawPost): Post {
+  const c = r.classification && !r.classification.error ? r.classification : null;
+  const prio = Math.max(1, Math.min(5, c?.priority ?? 1)) as Post['priority'];
+  return {
+    id: r.id, source: r.source, author: r.author || 'Unknown author', summary: c?.summary || clip(r.text, 220), text: r.text,
+    category: c?.category ?? 'noise', priority: prio, deadline: c?.deadline ?? null, deadlineVerb: c?.category === 'event' ? 'Starts' : 'Closes',
+    seenAt: r.seen_at, url: r.url, tags: c?.tags ?? [],
+    media: (r.media ?? []).filter((m) => m.type === 'image' || m.type === 'video').map((m) => ({ kind: m.type as 'image' | 'video', alt: m.type === 'video' ? 'Video' : 'Image' })),
+    classifier: c ? { provider: c.provider, model: c.model, confidence: c.confidence == null ? null : Math.round(c.confidence * 100), matched: c.tags, boosts: [] } : null,
+    error: r.classification?.error ?? null,
+  };
+}
+
+export async function fetchPosts(limit = 200): Promise<Post[]> {
+  const page = await api<{ items: RawPost[] }>(`/admin/posts?limit=${limit}`);
+  return page.items.map(toPost);
+}
+
+// ---- paired browsers ----
+interface RawDevice { id: number; name: string; created_at: string; last_seen_at: string | null; revoked: boolean }
+const ONLINE_MS = 2 * 60_000;
+
+export async function fetchDevices(): Promise<PairedBrowser[]> {
+  const rows = await api<RawDevice[]>('/admin/devices');
+  return rows.filter((d) => !d.revoked).map((d) => ({
+    id: d.id, name: d.name, meta: `Paired ${new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+    online: d.last_seen_at != null && Date.now() - Date.parse(d.last_seen_at) < ONLINE_MS,
+    lastSeen: d.last_seen_at ? `${relAgo(d.last_seen_at)} ago` : 'never', current: false,
+  }));
+}
+export const revokeDevice = (id: number | string) => api<null>(`/admin/devices/${id}`, { method: 'DELETE' });
+export const createPairingCode = () => api<{ code: string; expires_at: string }>('/admin/pairing-code', { method: 'POST' });
+
+// ---- AI settings ----
+export const getLlm = () => api<LlmView>('/admin/settings/llm');
+export const putLlm = (s: LlmSettings) => api<LlmView>('/admin/settings/llm', { method: 'PUT', body: s });
+export const testLlm = () => api<LlmTestResult>('/admin/llm/test', { method: 'POST' });
+export const reclassify = () => api<{ reset: number }>('/admin/llm/reclassify', { method: 'POST' });
+// The key goes straight to the backend, which stores it in the OS keychain. It is never kept in UI state.
+export const putSecret = (provider: string, apiKey: string) => api<null>(`/admin/secrets/${provider}`, { method: 'PUT', body: { api_key: apiKey } });
+export const deleteSecret = (provider: string) => api<null>(`/admin/secrets/${provider}`, { method: 'DELETE' });

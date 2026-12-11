@@ -1,0 +1,55 @@
+"""In-house classifier. Always runs first; cheap, offline, deterministic. The LLM only sees what it is unsure about
+or what looks important (see worker gating)."""
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+
+from ..schemas import ClassificationOut
+from .base import PostView, UserPrefs
+
+_RX = {
+    "opportunity": r"\b(hiring|we.re hiring|job opening|open role|apply (now|by|today)|internship|scholarship|fellowship|grant|bounty|"
+                   r"call for (papers|speakers|proposals|submissions)|cfp|hackathon|accelerator|funding|seeking (a|an) )\b",
+    "event": r"\b(webinar|meetup|conference|workshop|livestream|live stream|join us|rsvp|register|summit|keynote|ama|office hours)\b",
+    "concept": r"\b(how to|deep dive|explained|tutorial|lessons?|a thread|new paper|research shows|introducing|technique|mental model|guide to)\b",
+    "news": r"\b(announced?|announces|launch(es|ed)?|releases?d?|raises?|raised|acquires?|acquired|breaking|series [a-d]|now available|shipped)\b",
+}
+_NOISE = r"\b(giveaway|follow (me|for)|like and subscribe|dm me|link in bio|use code|% off|promo|sponsored|swipe up|click here)\b"
+_URGENT = r"\b(deadline|apply by|closes|closing|last day|limited (seats|spots)|ends (today|tomorrow)|today only|expires)\b"
+_ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")  # shortcut: only ISO dates; natural-language dates are left to the LLM
+_BASE = {"opportunity": 3, "event": 3, "news": 2, "concept": 2, "noise": 1}
+
+
+def classify_builtin(post: PostView, prefs: UserPrefs) -> ClassificationOut:
+    text = post.text.lower()
+    hits = {c: len(re.findall(rx, text)) for c, rx in _RX.items()}
+    noisy = bool(re.search(_NOISE, text))
+    avoided = any(a.lower() in text for a in prefs.avoid if a.strip())
+
+    best = max(hits, key=hits.get)
+    if len(text.strip()) < 15 or noisy or avoided or hits[best] == 0:
+        category, n = "noise", hits[best]
+    else:
+        category, n = best, hits[best]
+
+    if category == "noise":
+        confidence = 0.8 if (noisy or avoided) else (0.5 if len(text.strip()) < 15 else 0.3)  # no signal = unsure, let the LLM look
+        priority = 1
+    else:
+        confidence = min(0.9, 0.4 + 0.15 * n)
+        priority = _BASE[category]
+        if re.search(_URGENT, text):
+            priority += 1
+        if any(i.lower() in text for i in prefs.interests if i.strip()):
+            priority += 1
+    deadline = None
+    if m := _ISO_DATE.search(post.text):
+        try:
+            deadline = datetime.fromisoformat(m.group(1)).replace(tzinfo=UTC)
+        except ValueError:
+            pass
+    tags = [i.lower() for i in prefs.interests if i.strip() and i.lower() in text][:5]
+    summary = re.sub(r"\s+", " ", post.text).strip()[:200]
+    return ClassificationOut(id=post.id, summary=summary, category=category, priority=min(priority, 5),
+                             deadline=deadline, tags=tags, confidence=round(confidence, 2))

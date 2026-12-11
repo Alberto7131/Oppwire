@@ -1,0 +1,20 @@
+<!-- @dsCard group="Actions" height=150 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row'},
+      h(O.Button,{variant:'primary',kbd:'⏎'},'Test connection'),
+      h(O.Button,{variant:'secondary',icon:'refresh-cw'},'Sync now'),
+      h(O.Button,{variant:'ghost'},'Skip for now'),
+      h(O.Button,{variant:'danger'},'Revoke')),
+    h('div',{className:'ow-row'},
+      h(O.Button,{variant:'primary',size:'sm'},'Pair new browser'),
+      h(O.Button,{variant:'secondary',size:'sm',icon:'external-link'},'Open original'),
+      h(O.Button,{variant:'ghost',size:'sm',iconOnly:true,icon:'bookmark','aria-label':'Save'}),
+      h(O.Button,{variant:'secondary',size:'sm',disabled:true},'Disabled'))
+  )
+);
+</script>

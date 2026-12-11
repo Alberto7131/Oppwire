@@ -1,0 +1,15 @@
+<!-- @dsCard group="Sources" height=100 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row',style:{padding:'8px',background:'var(--bg)',borderRadius:'var(--radius-md)'}},
+      h(O.SyncIndicator,{state:'idle',detail:'2m ago'}),
+      h(O.SyncIndicator,{state:'syncing',count:14}),
+      h(O.SyncIndicator,{state:'queued',count:214,detail:'AI rate limit'}),
+      h(O.SyncIndicator,{state:'offline',detail:'retry 12s'}))
+  )
+);
+</script>

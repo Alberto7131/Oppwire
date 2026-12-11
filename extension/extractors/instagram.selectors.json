@@ -1,0 +1,10 @@
+{
+  "postNode": "article",
+  "permalink": "a[href*='/p/'], a[href*='/reel/']",
+  "permalinkPattern": "/(?:p|reel)/([\\w-]+)",
+  "header": "header",
+  "authorLink": "header a[href^='/']",
+  "caption": "h1, span[dir='auto']",
+  "time": "time[datetime]",
+  "image": "img[src^='https://']"
+}

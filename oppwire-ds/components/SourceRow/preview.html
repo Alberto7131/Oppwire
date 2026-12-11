@@ -1,0 +1,15 @@
+<!-- @dsCard group="Sources" height=300 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{border:'1px solid var(--border)',borderRadius:'var(--radius-md)',background:'var(--surface-raised)'}},
+      h(O.SourceRow,{source:'linkedin',lastSynced:'2m ago',postsToday:184,health:'ok'}),
+      h(O.SourceRow,{source:'x',lastSynced:'just now',postsToday:302,health:'ok'}),
+      h(O.SourceRow,{source:'instagram',lastSynced:'1h ago',postsToday:41,health:'degraded',healthLabel:'Degraded'}),
+      h(O.SourceRow,{source:'youtube',defaultEnabled:false,postsToday:0}))
+  )
+);
+</script>

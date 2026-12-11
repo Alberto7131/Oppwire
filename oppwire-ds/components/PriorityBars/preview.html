@@ -1,0 +1,12 @@
+<!-- @dsCard group="Signals" height=96 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row',style:{gap:'20px'}},
+      [1,2,3,4,5].map(v=>h(O.PriorityBars,{key:v,value:v,showValue:true})))
+  )
+);
+</script>

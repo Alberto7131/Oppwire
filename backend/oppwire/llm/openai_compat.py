@@ -1,0 +1,87 @@
+"""Any OpenAI-compatible /chat/completions endpoint: OpenAI, Gemini's compat endpoint, OpenRouter, Groq, LM Studio, vLLM."""
+from __future__ import annotations
+
+import httpx
+
+from ..schemas import ClassificationOut
+from .base import (NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, UserPrefs, ask_with_repair,
+                   response_schema, system_prompt, user_payload)
+
+
+def _retry_after(r: httpx.Response) -> float | None:
+    v = r.headers.get("retry-after", "")
+    return float(v) if v.replace(".", "", 1).isdigit() else None
+
+
+class OpenAICompatibleProvider:
+    name = "openai_compat"
+
+    def __init__(self, base_url: str | None, api_key: str | None, model: str | None, timeout: float = 120):
+        if not base_url or not model:
+            raise NotConfigured("Base URL and model are required for an OpenAI-compatible provider.")
+        self.base, self.model, self.timeout = base_url.rstrip("/"), model, timeout
+        self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}  # LM Studio / vLLM run keyless
+        self._json_schema_ok = True
+
+    def _check(self, r: httpx.Response) -> None:
+        if r.status_code in (401, 403):
+            raise NotAuthenticated("The endpoint rejected the API key.")
+        if r.status_code == 429:
+            raise RateLimited("Provider rate limit", _retry_after(r))
+        if r.status_code >= 400:
+            raise ProviderError(f"Provider returned HTTP {r.status_code}.")
+
+    async def _chat(self, client: httpx.AsyncClient, messages: list[dict]) -> str:
+        def body(fmt: dict) -> dict:
+            return {"model": self.model, "messages": messages, "temperature": 0, "response_format": fmt}
+
+        if self._json_schema_ok:
+            fmt = {"type": "json_schema", "json_schema": {"name": "classifications", "schema": response_schema()}}
+            r = await client.post(f"{self.base}/chat/completions", json=body(fmt), headers=self._headers)
+            if r.status_code not in (400, 404, 422):  # these mean "no json_schema support": drop to json_object
+                self._check(r)
+                return self._content(r)
+            self._json_schema_ok = False
+        # json_object guarantees JSON but not shape: the schema goes in the prompt, Pydantic enforces it afterwards.
+        hint = {"role": "system", "content": f"Respond with a single JSON object matching this JSON Schema:\n{response_schema()}"}
+        r = await client.post(f"{self.base}/chat/completions", json=body({"type": "json_object"}) | {"messages": [*messages, hint]},
+                              headers=self._headers)
+        self._check(r)
+        return self._content(r)
+
+    @staticmethod
+    def _content(r: httpx.Response) -> str:
+        try:
+            return r.json()["choices"][0]["message"]["content"] or ""
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise ProviderError("Provider returned an unexpected response shape.") from None
+
+    async def classify_batch(self, posts: list[PostView], prefs: UserPrefs) -> list[ClassificationOut]:
+        if not posts:
+            return []
+        base = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user_payload(posts, prefs)}]
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                return await ask_with_repair(lambda m: self._chat(client, m), base, posts)
+        except httpx.HTTPError as e:
+            raise ProviderError(f"Could not reach the provider ({type(e).__name__}).") from None
+
+    async def health(self) -> ProviderStatus:
+        s = ProviderStatus(provider=self.name, ok=False, installed=True)
+        try:
+            async with httpx.AsyncClient(timeout=15) as client:
+                r = await client.get(f"{self.base}/models", headers=self._headers)
+        except httpx.HTTPError as e:
+            return s.model_copy(update={"installed": False, "message": f"Could not reach {self.base} ({type(e).__name__}).",
+                                        "hint": "Check the base URL and that the server is running."})
+        if r.status_code in (401, 403):
+            return s.model_copy(update={"authenticated": False, "message": "The endpoint rejected the API key."})
+        if r.status_code >= 400:  # some servers have no /models: reachable is the best we can say
+            return s.model_copy(update={"ok": True, "message": f"Endpoint reachable (no model list, HTTP {r.status_code})."})
+        try:
+            ids = {m.get("id") for m in r.json().get("data", [])}
+        except (ValueError, AttributeError):
+            ids = set()
+        if ids and self.model not in ids:
+            return s.model_copy(update={"authenticated": True, "model_available": False, "message": f"Model '{self.model}' not listed by the endpoint."})
+        return s.model_copy(update={"ok": True, "authenticated": True, "model_available": True, "message": f"Endpoint ready (model {self.model})."})

@@ -1,0 +1,12 @@
+<!-- @dsCard group="Foundations" height=96 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row',style:{gap:'16px',color:'var(--text-muted)'}},
+      ['briefcase','at-sign','camera','play','external-link','bookmark','x','check','clock','calendar','triangle-alert','wifi-off','inbox','refresh-cw','key-round','cpu','search','link'].map(n=>h('span',{key:n,title:n},h(O.Icon,{name:n,size:18}))))
+  )
+);
+</script>

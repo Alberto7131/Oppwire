@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Button } from './Button';
+import { CategoryChip } from './CategoryChip';
+import { cx } from './cx';
+import { DeadlineChip } from './DeadlineChip';
+import { Icon } from './Icon';
+import { MediaStrip } from './MediaStrip';
+import { SourceGlyph } from './SourceGlyph';
+import { Tabs } from './Tabs';
+import { Textarea } from './Textarea';
+import { Tooltip } from './Tooltip';
+import { WhyRanked } from './WhyRanked';
+import type { DetailPanelProps } from './types';
+
+export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, onOpen, onSave, onDone, onDismiss, onReclassify }: DetailPanelProps) {
+  const [tab, setTab] = useState<string>(defaultTab);
+  let body;
+  if (tab === 'original') {
+    body = (
+      <div className="ow-detail__original">
+        {(post.original ?? '').split('\n').map((l, i) => <p key={i}>{l}</p>)}
+        {post.media ? <MediaStrip items={post.media} more={post.moreMedia} /> : null}
+      </div>
+    );
+  } else if (tab === 'why') {
+    body = <WhyRanked onReclassify={onReclassify ?? (() => {})} {...(post.why ?? {})} priority={post.priority} />;
+  } else if (tab === 'notes') {
+    body = <Textarea label="Notes" placeholder="Only you see these. Saved as you type." defaultValue={post.notes} rows={5} />;
+  } else {
+    body = (
+      <div className="ow-detail__summary">
+        <p>{post.summary}</p>
+        {post.media ? <MediaStrip items={post.media} more={post.moreMedia} /> : null}
+        {post.why ? (
+          <div className="ow-detail__whyline">
+            <Icon name="info" size={14} />
+            <span>{`Matched: ${(post.why.matched ?? []).join(', ')} · ${post.why.classifier || 'in-house'}${post.why.confidence != null ? ` · ${post.why.confidence}%` : ''}`}</span>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <aside className={cx('ow-detail', overlay && 'ow-detail--overlay')} aria-label="Post detail">
+      <header className="ow-detail__head">
+        <SourceGlyph source={post.source} />
+        <span className="ow-detail__author">{post.author}</span>
+        <span className="ow-card__seen">{post.seenAgo ? `seen ${post.seenAgo} ago` : ''}</span>
+        <span className="ow-card__spacer" />
+        <Tooltip content="Close panel" kbd="esc" side="bottom"><Button variant="ghost" size="sm" iconOnly icon="x" aria-label="Close panel (esc)" onClick={onClose} /></Tooltip>
+      </header>
+      <div className="ow-detail__titlebox">
+        {post.title ? <h2 className="ow-detail__title">{post.title}</h2> : null}
+        <div className="ow-card__meta">
+          <CategoryChip category={post.category} />
+          {post.daysLeft != null || post.hoursLeft != null ? <DeadlineChip daysLeft={post.daysLeft} hoursLeft={post.hoursLeft} verb={post.deadlineVerb} date={post.date} /> : null}
+          {post.date ? <span className="ow-detail__date">{post.date}</span> : null}
+        </div>
+      </div>
+      <div className="ow-detail__actions">
+        <Button variant="primary" size="sm" icon="external-link" kbd="o" onClick={onOpen}>Open original</Button>
+        <Button variant="secondary" size="sm" icon={post.saved ? 'bookmark-check' : 'bookmark'} onClick={onSave}>{post.saved ? 'Saved' : 'Save'}</Button>
+        <Button variant="secondary" size="sm" icon="check" onClick={onDone}>Done</Button>
+        <Button variant="ghost" size="sm" icon="x" onClick={onDismiss}>Dismiss</Button>
+      </div>
+      <div className="ow-detail__tabs">
+        <Tabs label="Post detail" value={tab} onChange={setTab} items={[
+          { value: 'summary', label: 'Summary' }, { value: 'original', label: 'Original' }, { value: 'why', label: 'Why this ranked' },
+          { value: 'notes', label: 'Notes', count: post.notes ? 1 : undefined },
+        ]} />
+      </div>
+      <div className="ow-detail__body">{body}</div>
+    </aside>
+  );
+}

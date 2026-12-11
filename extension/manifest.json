@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Oppwire",
+  "version": "0.1.0",
+  "description": "Sends posts you scroll past to your local Oppwire desktop app.",
+  "minimum_chrome_version": "123",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.instagram.com/*",
+    "*://*.linkedin.com/*",
+    "*://x.com/*",
+    "*://*.youtube.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "action": {},
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "options_page": "options/options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.instagram.com/*",
+        "*://*.linkedin.com/*",
+        "*://x.com/*",
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "content/loader.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content/*.js",
+        "extractors/*",
+        "lib/settings.js"
+      ],
+      "matches": [
+        "*://*.instagram.com/*",
+        "*://*.linkedin.com/*",
+        "*://x.com/*",
+        "*://*.youtube.com/*"
+      ],
+      "use_dynamic_url": true
+    }
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoRqSVfZLm7REA7lzmpfuhjbZgvZ4JAN6txsu28UUgGHvfOwQVdY6B68t0//v+SbSRJQdSeRilzsAu4bclZ3rAXuaiS95G0qKIncORywm28JKGGntK5NnbYnMSkFt5P1CRfwILSk0ed+nIkrPgn6Iq8IeVD3ToYNUE44a9/oy8q4Z6aA3akhHpOPN6Tz4k1zhk1YryIWD0OOPY46Cd3ArAGQEGyxBUcIRmAujz3ggpSziJEQYVMF9hTcKUodiFAVG05F0g3gZT4oaan3/EMqt5PS4z8IIzmDSQ5/9kJwZEAJ/GWHrzKMWEqM++Cji/QClFfG1pf7QarpntLFE6IDTIQIDAQAB"
+}

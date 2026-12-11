@@ -1,0 +1,15 @@
+<!-- @dsCard group="Forms" height=230 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'24px',maxWidth:'640px'}},
+      h(O.Slider,{label:'Send to AI only if priority ≥',min:1,max:5,defaultValue:3,hint:'Lower-priority posts stay with the in-house classifier.'}),
+      h(O.Slider,{label:'…or classifier confidence <',min:0,max:100,step:5,defaultValue:70,format:function(v){return v+'%';}}),
+      h(O.Slider,{label:'Batch size',min:1,max:100,defaultValue:20,format:function(v){return v+' posts';}}),
+      h(O.Slider,{label:'Rate limit',min:1,max:60,defaultValue:12,disabled:true,format:function(v){return v+' req/min';},hint:'Not used with local models.'}))
+  )
+);
+</script>

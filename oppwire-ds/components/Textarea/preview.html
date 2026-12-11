@@ -1,0 +1,11 @@
+<!-- @dsCard group="Forms" height=160 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{maxWidth:'420px'}},h(O.Textarea,{label:'Notes',placeholder:'Only you see these. Saved as you type.',defaultValue:'Ask Ravi about teaming up. Need a security track idea by Thursday.',hint:'Saved 4s ago'}))
+  )
+);
+</script>

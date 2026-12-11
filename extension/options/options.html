@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Oppwire</title>
+<link rel="stylesheet" href="options.css">
+<main>
+  <h1>Oppwire</h1>
+  <section>
+    <h2>Connection</h2>
+    <p id="status" role="status">Checking…</p>
+    <p>Queued posts: <strong id="queued">0</strong></p>
+    <div class="row">
+      <label for="port">Backend port</label>
+      <input id="port" type="number" min="1024" max="65535">
+      <button id="save-port">Save</button>
+    </div>
+    <div class="row">
+      <button id="flush">Flush now</button>
+      <button id="unpair">Unpair</button>
+    </div>
+  </section>
+  <section id="pair-section">
+    <h2>Pair with the desktop app</h2>
+    <p>In the Oppwire app open <em>Pairing</em> and generate a 6-digit code.</p>
+    <div class="row">
+      <label for="code">Pairing code</label>
+      <input id="code" inputmode="numeric" maxlength="6" autocomplete="off">
+      <button id="pair">Pair</button>
+    </div>
+    <p id="pair-msg" role="alert"></p>
+  </section>
+  <section>
+    <h2>Sites</h2>
+    <div id="sites"></div>
+    <p class="hint">Oppwire only reads posts you scroll past. It never scrolls or navigates for you.</p>
+  </section>
+</main>
+<script type="module" src="options.js"></script>

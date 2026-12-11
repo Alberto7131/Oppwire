@@ -1,0 +1,16 @@
+<!-- @dsCard group="Forms" height=330 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{role:'radiogroup','aria-label':'AI provider',style:{display:'grid',gridTemplateColumns:'repeat(3, 1fr)',gap:'12px'}},
+      h(O.ProviderCard,{name:'Off',icon:'x',description:'In-house classifier only. Nothing leaves this machine.',meta:'default'}),
+      h(O.ProviderCard,{selected:true,name:'Claude subscription',icon:'cpu',description:'Uses the Claude Code CLI already signed in on this machine.',meta:'claude-sonnet-4',status:'ok',statusLabel:'Connected'}),
+      h(O.ProviderCard,{name:'Anthropic API key',icon:'key-round',description:'Bring your own key. Post text is sent to Anthropic.',status:'broken',statusLabel:'Invalid key'}),
+      h(O.ProviderCard,{name:'OpenAI-compatible',icon:'link',description:'Any base URL + key: OpenRouter, Together, self-hosted vLLM.'}),
+      h(O.ProviderCard,{name:'Local',icon:'cpu',description:'Ollama or LM Studio on localhost. Text stays on this machine.',meta:'llama3.1:8b',status:'degraded',statusLabel:'Model missing'}))
+  )
+);
+</script>

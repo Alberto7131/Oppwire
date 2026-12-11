@@ -1,0 +1,13 @@
+<!-- @dsCard group="Feedback" height=440 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h(O.Dialog,{contained:true,title:'Pair new browser',description:'Connect the Oppwire extension so posts you scroll past reach this app.',
+      footer:[h(O.Button,{key:'c',variant:'ghost'},'Cancel')]},
+      h('div',{style:{display:'flex',justifyContent:'center'}},h(O.PairingCode,{code:'482913',secondsLeft:252})))
+  )
+);
+</script>
