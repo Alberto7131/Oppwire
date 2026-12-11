@@ -1,0 +1,16 @@
+<!-- @dsCard group="Filters" height=300 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row',style:{alignItems:'flex-start',gap:'12px',minHeight:'240px'}},
+      h(O.Select,{label:'Source',icon:'filter',multiple:true,defaultOpen:true,defaultSelected:['linkedin','x'],
+        options:[{value:'linkedin',label:'LinkedIn',meta:'412',leading:h(O.SourceGlyph,{source:'linkedin'})},{value:'x',label:'X',meta:'388',leading:h(O.SourceGlyph,{source:'x'})},{value:'instagram',label:'Instagram',meta:'201',leading:h(O.SourceGlyph,{source:'instagram'})},{value:'youtube',label:'YouTube',meta:'57',leading:h(O.SourceGlyph,{source:'youtube'})}]}),
+      h(O.Select,{label:'Category',multiple:true,options:[{value:'opportunity',label:'Opportunity'},{value:'event',label:'Event'}]}),
+      h(O.Select,{label:'Priority',valueLabel:'≥ 3',options:[{value:'3',label:'3 and up'}]}),
+      h(O.Select,{label:'Date',valueLabel:'Last 7 days',options:[{value:'7',label:'Last 7 days'}]}))
+  )
+);
+</script>

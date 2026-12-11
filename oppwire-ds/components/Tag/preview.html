@@ -1,0 +1,11 @@
+<!-- @dsCard group="Signals" height=80 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row'},h(O.Tag,null,'hackathon'),h(O.Tag,null,'hyderabad'),h(O.Tag,null,'web3'),h(O.Tag,null,'internship'),h(O.Tag,null,'rust'))
+  )
+);
+</script>

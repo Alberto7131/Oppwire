@@ -1,0 +1,11 @@
+<!-- @dsCard group="Forms" height=150 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h(O.RadioGroup,{label:'Theme',defaultValue:'dark',options:[{value:'dark',label:'Dark',hint:'Default'},{value:'light',label:'Light'},{value:'system',label:'Match system'}]})
+  )
+);
+</script>

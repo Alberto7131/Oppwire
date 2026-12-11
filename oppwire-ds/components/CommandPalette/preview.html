@@ -1,0 +1,15 @@
+<!-- @dsCard group="Navigation" height=470 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{display:'flex',justifyContent:'center',padding:'8px 0'}},
+      h(O.CommandPalette,{activeIndex:0,groups:[
+        {label:'Posts',items:[{source:'linkedin',label:'HackHyd 2027 — 48-hour build sprint',hint:'P5 · 3d'},{source:'x',label:'Rust Hyderabad December meetup',hint:'P4 · 9d'}]},
+        {label:'Go to',items:[{icon:'sun',label:'Today',kbd:'g t'},{icon:'list',label:'Feed',kbd:'g f'},{icon:'calendar',label:'Calendar',kbd:'g c'}]},
+        {label:'Actions',items:[{icon:'refresh-cw',label:'Sync now'},{icon:'plug',label:'Pair new browser'},{icon:'cpu',label:'Test AI connection'}]}]}))
+  )
+);
+</script>

@@ -1,0 +1,14 @@
+<!-- @dsCard group="Foundations" height=110 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row',style:{gap:'120px',padding:'40px 0 40px 56px',alignItems:'flex-start'}},
+      h(O.Tooltip,{content:'Save',kbd:'s',open:true},h(O.Button,{variant:'ghost',size:'sm',iconOnly:true,icon:'bookmark','aria-label':'Save'})),
+      h(O.Tooltip,{content:'Dismiss',kbd:'d',open:true},h(O.Button,{variant:'ghost',size:'sm',iconOnly:true,icon:'x','aria-label':'Dismiss'})),
+      h(O.Tooltip,{content:'Classified by in-house model · 92% confident',side:'bottom',open:true},h(O.PriorityBars,{value:4})))
+  )
+);
+</script>

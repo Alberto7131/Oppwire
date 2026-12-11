@@ -1,0 +1,53 @@
+import { Button } from './Button';
+import { CategoryChip } from './CategoryChip';
+import { cx } from './cx';
+import { DeadlineChip } from './DeadlineChip';
+import { PriorityBars } from './PriorityBars';
+import { SourceGlyph } from './SourceGlyph';
+import { Tag } from './Tag';
+import { Tooltip } from './Tooltip';
+import type { PostCardProps } from './types';
+
+export function PostCard(p: PostCardProps) {
+  const state = p.state ?? 'default';
+  if (state === 'dismissed') {
+    return (
+      <div className="ow-card ow-card--dismissed">
+        <SourceGlyph source={p.source} />
+        <span className="ow-card__dismissed-text">{p.author} · Dismissed</span>
+        <Button variant="ghost" size="sm" onClick={p.onUndo}>Undo</Button>
+      </div>
+    );
+  }
+  const stop = (fn?: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn?.(); };
+  return (
+    <article
+      className={cx('ow-card', `ow-card--${state}`, p.compact && 'ow-card--compact')}
+      tabIndex={0}
+      aria-selected={state === 'selected' ? 'true' : undefined}
+      onClick={p.onSelect}
+    >
+      <div className="ow-card__head">
+        {p.isNew ? <span className="ow-card__new" aria-label="New" /> : null}
+        <SourceGlyph source={p.source} />
+        <span className="ow-card__author">{p.author}</span>
+        <span className="ow-card__seen">{`seen ${p.seenAgo} ago`}</span>
+        <span className="ow-card__spacer" />
+        <div className="ow-card__actions">
+          <Tooltip content="Open original" kbd="o" side="bottom"><Button variant="ghost" size="sm" iconOnly icon="external-link" aria-label="Open original (o)" onClick={stop(p.onOpen)} /></Tooltip>
+          <Tooltip content={p.saved ? 'Saved' : 'Save'} kbd="s" side="bottom"><Button variant="ghost" size="sm" iconOnly icon="bookmark" aria-label={p.saved ? 'Saved (s)' : 'Save (s)'} className={p.saved ? 'is-active' : undefined} onClick={stop(p.onSave)} /></Tooltip>
+          <Tooltip content="Dismiss" kbd="d" side="bottom"><Button variant="ghost" size="sm" iconOnly icon="x" aria-label="Dismiss (d)" onClick={stop(p.onDismiss)} /></Tooltip>
+          <Tooltip content="Mark done" kbd="e" side="bottom"><Button variant="ghost" size="sm" iconOnly icon="check" aria-label="Mark done (e)" onClick={stop(p.onDone)} /></Tooltip>
+        </div>
+        <PriorityBars value={p.priority} />
+      </div>
+      {p.title ? <div className="ow-card__title">{p.title}</div> : null}
+      <p className="ow-card__summary">{p.summary}</p>
+      <div className="ow-card__meta">
+        <CategoryChip category={p.category} />
+        {p.daysLeft != null || p.hoursLeft != null ? <DeadlineChip daysLeft={p.daysLeft} hoursLeft={p.hoursLeft} verb={p.deadlineVerb} /> : null}
+        {(p.tags ?? []).map((t) => <Tag key={t}>{t}</Tag>)}
+      </div>
+    </article>
+  );
+}

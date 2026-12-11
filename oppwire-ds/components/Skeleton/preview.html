@@ -1,0 +1,13 @@
+<!-- @dsCard group="Feedback" height=300 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'20px'}},
+      h(O.Skeleton,{kind:'card',count:2}),
+      h(O.Skeleton,{kind:'row',count:6,label:'Loading feed'}))
+  )
+);
+</script>

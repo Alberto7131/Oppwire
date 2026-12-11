@@ -9,3 +9,4 @@ node_modules/
 target/
 dist/
 .ruff_cache/
+app/src-tauri/gen/

@@ -1,0 +1,18 @@
+import { Button } from './Button';
+import { Icon } from './Icon';
+import { TONE_ICON } from './toneIcon';
+import type { ToastProps } from './types';
+
+export function Toast({ tone = 'neutral', title, icon, action, onClose, children }: ToastProps) {
+  return (
+    <div className={`ow-toast ow-toast--${tone}`} role="status">
+      <Icon name={icon ?? TONE_ICON[tone]} size={16} />
+      <div className="ow-toast__text">
+        <div className="ow-toast__title">{title}</div>
+        {children ? <div className="ow-toast__body">{children}</div> : null}
+      </div>
+      {action ?? null}
+      {onClose !== undefined ? <Button variant="ghost" size="sm" iconOnly icon="x" aria-label="Close" onClick={onClose ?? undefined} /> : null}
+    </div>
+  );
+}

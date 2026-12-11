@@ -1,0 +1,11 @@
+<!-- @dsCard group="Posts" height=260 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{maxWidth:'420px'}},h(O.WhyRanked,{priority:5,matched:['hackathon','hyderabad','deadline < 14 days'],boosts:['deadline < 7 days → +2','location = Hyderabad → +1'],classifier:'in-house',model:'oppwire-clf v0.3',confidence:92,onReclassify:function(){}}))
+  )
+);
+</script>

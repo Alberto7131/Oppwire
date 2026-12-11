@@ -1,0 +1,13 @@
+<!-- @dsCard group="Signals" height=96 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{className:'ow-row'},
+      h(O.DeadlineChip,{daysLeft:0,hoursLeft:11}),h(O.DeadlineChip,{daysLeft:3}),h(O.DeadlineChip,{daysLeft:6}),
+      h(O.DeadlineChip,{daysLeft:21}),h(O.DeadlineChip,{daysLeft:9,verb:'Starts'}),h(O.DeadlineChip,{daysLeft:-1}))
+  )
+);
+</script>

@@ -1,0 +1,19 @@
+<!-- @dsCard group="Calendar" height=300 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{role:'grid','aria-label':'December 2026, week 51',style:{display:'grid',gridTemplateColumns:'repeat(7, 1fr)',borderRadius:'var(--radius-md)',overflow:'hidden'}},
+      ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function(d){return h('div',{key:d,className:'ow-cap',style:{padding:'6px 8px',borderBottom:'1px solid var(--border)'}},d);}),
+      h(O.CalendarCell,{day:14,events:[{time:'18:00',title:'Rust Hyderabad meetup',category:'event'}]}),
+      h(O.CalendarCell,{day:15}),
+      h(O.CalendarCell,{day:16,events:[{title:'Accelerator S27 closes',category:'opportunity'},{title:'Local-first talk',category:'concept'}]}),
+      h(O.CalendarCell,{day:17,events:[{title:'Grant round closes',category:'opportunity'}]}),
+      h(O.CalendarCell,{day:18,today:true,selected:true,events:[{time:'23:59',title:'HackHyd applications',category:'opportunity'},{time:'10:00',title:'DevFest Hyderabad',category:'event'},{title:'Tauri v2.4 notes',category:'news'},{title:'Internship drive',category:'opportunity'}]}),
+      h(O.CalendarCell,{day:19,events:[{time:'11:00',title:'CTF qualifier',category:'event'}]}),
+      h(O.CalendarCell,{day:20,outside:true}))
+  )
+);
+</script>

@@ -1,0 +1,16 @@
+<!-- @dsCard group="Preferences" height=230 -->
+<div id="root"></div>
+<script>
+const h = React.createElement;
+const O = window.Oppwire;
+ReactDOM.createRoot(document.getElementById("root")).render(
+  h("div", { className: "ow-stage" },
+    h('div',{style:{display:'flex',flexDirection:'column',gap:'8px',maxWidth:'720px'}},
+      h(O.BoostRule,{condition:'deadline < 7 days',boost:2,matches:9}),
+      h(O.BoostRule,{condition:'location = Hyderabad',boost:1,matches:23}),
+      h(O.BoostRule,{condition:'author in Saved authors',boost:1,matches:4,disabled:true}),
+      h(O.BoostRule,{condition:'source = Instagram',boost:-1,matches:41}),
+      h(O.Button,{variant:'ghost',size:'sm',icon:'plus',style:{alignSelf:'flex-start'}},'Add rule'))
+  )
+);
+</script>

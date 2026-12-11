@@ -1,0 +1,72 @@
+/* App layout. Values come from tokens.css; nothing here re-declares a token. Type uses the tokens.css classes. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+.titlebar { flex: none; height: var(--titlebar-height); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: 0 var(--space-16) 0 calc(var(--space-64) + var(--space-16)); background: var(--bg); border-bottom: 1px solid var(--border); user-select: none; }
+.titlebar__title { margin-right: auto; color: var(--text-faint); pointer-events: none; }
+.shell { flex: 1; min-height: 0; display: flex; }
+
+.sidebar { flex: none; width: var(--sidebar-width); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-12); background: var(--bg); border-right: 1px solid var(--border); }
+.sidebar--collapsed { width: var(--sidebar-collapsed); padding: var(--space-8); align-items: center; }
+.sidebar__logo { display: flex; align-items: center; height: var(--control-height); padding: 0 var(--space-4); margin-bottom: var(--space-12); }
+.sidebar__logo img { display: block; height: var(--space-20); width: auto; }
+.sidebar--collapsed .sidebar__logo img { height: var(--space-24); }
+.sidebar__gap { flex: 1; }
+
+.main { position: relative; flex: 1; min-width: 0; display: flex; background: var(--surface); }
+.column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.column__banner { flex: none; padding: var(--space-12) var(--space-24) 0; }
+.content { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-24); }
+
+.detail-slot { flex: none; display: flex; animation: ow-slide-in 200ms ease-out; }
+.detail-slot--overlay { position: absolute; top: 0; right: 0; bottom: 0; z-index: 30; }
+.detail-slot .ow-detail { height: 100%; overflow-y: auto; }
+@keyframes ow-slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .detail-slot { animation: none; } }
+
+.toasts { position: fixed; z-index: 60; right: var(--space-24); bottom: var(--space-24); display: flex; flex-direction: column; gap: var(--space-8); }
+.ow-backdrop--palette { align-items: flex-start; padding-top: calc(var(--space-64) + var(--space-24)); z-index: 55; }
+
+.screen { display: flex; flex-direction: column; gap: var(--space-24); }
+.screen__head { display: flex; align-items: center; gap: var(--space-12); }
+.screen__sub { color: var(--text-muted); }
+.spacer { flex: 1; }
+.section { display: flex; flex-direction: column; gap: var(--space-12); }
+.section__head { display: flex; align-items: center; gap: var(--space-8); }
+.overline { color: var(--text-faint); text-transform: uppercase; }
+.stack { display: flex; flex-direction: column; gap: var(--space-20); }
+.stack--sm { gap: var(--space-8); }
+.stack--md { gap: var(--space-12); }
+.rowflex { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.hidden-row { display: flex; align-items: center; gap: var(--space-8); width: 100%; padding: var(--space-12) var(--space-16); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: transparent; color: var(--text-muted); cursor: pointer; text-align: left; }
+.hidden-row:hover { background: var(--surface-hover); }
+.hidden-row__n { color: var(--text); }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); }
+.filters .ow-field { width: calc(var(--space-64) * 4); }
+.panel { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.panel--pad { padding: var(--space-16); }
+.panel > * + * { border-top: 1px solid var(--border); }
+.providers { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-64) * 4), 1fr)); gap: var(--space-12); }
+.form { display: flex; flex-direction: column; gap: var(--space-16); }
+.form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-16); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.cal-grid > * { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: calc(var(--space-48) * 2); }
+.cal-grid > .cal-dow { min-height: 0; padding: var(--space-6) var(--space-8); color: var(--text-faint); text-transform: uppercase; }
+.agenda-day { display: flex; flex-direction: column; gap: var(--space-4); }
+.onboarding { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-24); min-height: 100%; padding: var(--space-32); }
+.onboarding__card { width: calc(var(--space-64) * 9); max-width: 100%; display: flex; flex-direction: column; gap: var(--space-24); }
+.onboarding__hero { display: flex; flex-direction: column; gap: var(--space-12); }
+.onboarding__hero img { height: var(--space-24); width: auto; align-self: flex-start; }
+.onboarding__foot { display: flex; align-items: center; gap: var(--space-8); }
+.dev-panel { position: fixed; z-index: 70; left: var(--space-8); bottom: var(--space-8); display: flex; flex-wrap: wrap; gap: var(--space-4); max-width: calc(var(--space-64) * 8); padding: var(--space-6); background: var(--surface-raised); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
+.sink { height: 100%; overflow-y: auto; background: var(--surface); }
+.sink__bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-24); background: var(--surface); border-bottom: 1px solid var(--border); }
+.sink__body { padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-32); }
+.sink__item { display: flex; flex-direction: column; gap: var(--space-8); }
+.sink__stage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); padding: var(--space-16); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.sink__stage > .ow-card, .sink__stage > .ow-table { flex: 1 1 100%; }
