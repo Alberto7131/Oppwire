@@ -85,3 +85,9 @@ def test_cors(client):
     for origin in ("chrome-extension://someoneelse", "https://evil.example"):
         r = client.options("/ingest", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
         assert "access-control-allow-origin" not in r.headers
+
+
+def test_dev_origin_opt_in():
+    from oppwire.config import load_config
+    assert "http://localhost:1420" not in load_config({}).cors_origins
+    assert "http://localhost:1420" in load_config({"OPPWIRE_DEV_ORIGIN": "http://localhost:1420"}).cors_origins

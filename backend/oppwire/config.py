@@ -47,5 +47,6 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         port=port,
         data_dir=data_dir,
         extension_id=env.get("OPPWIRE_EXTENSION_ID") or file_cfg.get("extension_id") or None,
-        tauri_origins=tuple(file_cfg.get("tauri_origins") or DEFAULT_TAURI_ORIGINS),
+        tauri_origins=tuple(file_cfg.get("tauri_origins") or DEFAULT_TAURI_ORIGINS)
+        + ((env["OPPWIRE_DEV_ORIGIN"],) if env.get("OPPWIRE_DEV_ORIGIN") else ()),  # `tauri dev` serves the UI from vite
     )

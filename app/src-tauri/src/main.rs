@@ -44,6 +44,8 @@ fn backend_command() -> std::io::Result<Command> {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../backend");
         let mut c = Command::new("uv");
         c.args(["run", "--project", dir, "python", "-m", "oppwire"]);
+        c.env("OPPWIRE_DEV_ORIGIN", "http://localhost:1420"); // vite dev server origin, must match tauri.conf.json devUrl
+        c.current_dir(dir); // pyproject has `package = false`, so `-m oppwire` only resolves from backend/
         Ok(c)
     } else {
         // Bundled sidecar: Tauri places `externalBin` next to the app executable, without the target-triple suffix.
