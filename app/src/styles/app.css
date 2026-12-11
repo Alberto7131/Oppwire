@@ -4,7 +4,7 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 20px; -webkit-font-smoothing: antialiased; overflow: hidden; }
 h1, h2, h3, p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+:where(.hidden-row, .detail-slot, .content [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 .titlebar { flex: none; height: var(--titlebar-height); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: 0 var(--space-16) 0 calc(var(--space-64) + var(--space-16)); background: var(--bg); border-bottom: 1px solid var(--border); user-select: none; }
