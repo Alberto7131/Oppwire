@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import keyring
 import pytest
 from fastapi.testclient import TestClient
+from keyring.backend import KeyringBackend
+from keyring.errors import PasswordDeleteError
 
 from oppwire.config import Config
 from oppwire.main import create_app
@@ -10,9 +13,35 @@ ADMIN = "test-admin-token"
 EXT_ID = "abcdefghijklmnopabcdefghijklmnop"
 
 
+class MemoryKeyring(KeyringBackend):
+    priority = 99
+
+    def __init__(self):
+        self.d = {}
+
+    def get_password(self, service, username):
+        return self.d.get((service, username))
+
+    def set_password(self, service, username, password):
+        self.d[(service, username)] = password
+
+    def delete_password(self, service, username):
+        if (service, username) not in self.d:
+            raise PasswordDeleteError("missing")
+        del self.d[(service, username)]
+
+
+@pytest.fixture(autouse=True)
+def memory_keyring():
+    """Tests must never touch the developer's real OS keychain."""
+    kr = MemoryKeyring()
+    keyring.set_keyring(kr)
+    return kr
+
+
 @pytest.fixture
 def config(tmp_path):
-    return Config(data_dir=tmp_path, extension_id=EXT_ID)
+    return Config(data_dir=tmp_path, extension_id=EXT_ID, run_worker=False)
 
 
 @pytest.fixture
@@ -45,3 +74,17 @@ def dev(device_token):
 def make_post(i: int = 1, **kw):
     return {"source": "x", "native_id": str(i), "author": "alice", "text": f"post {i}",
             "url": f"https://x.com/alice/status/{i}", "extractor_version": "1", **kw}
+
+
+@pytest.fixture
+def fake_claude(tmp_path, monkeypatch):
+    from fake_claude import FakeClaude
+    fc = FakeClaude(tmp_path)
+    monkeypatch.setenv("PATH", f"{fc.bin}:{__import__('os').environ['PATH']}")
+    monkeypatch.setenv("FAKE_CLAUDE_DIR", str(fc.dir))
+    return fc
+
+
+def views(n: int):
+    from oppwire.llm.base import PostView
+    return [PostView(id=f"p{i}", source="x", author="a", text=f"Hackathon next week, register now {i}") for i in range(n)]

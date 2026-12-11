@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,21 +14,40 @@ from . import __version__
 from .config import Config
 from .db import make_engine, make_session_factory, run_migrations
 from .deps import FailureLimiter
-from .routes import admin, ingest, pairing
+from .llm.secrets_store import SecretStore
+from .llm.worker import Worker
+from .routes import admin, ingest, llm_admin, pairing
 
 log = logging.getLogger("oppwire.http")
 
 
-def create_app(config: Config, admin_token: str) -> FastAPI:
+def create_app(config: Config, admin_token: str, secrets: SecretStore | None = None) -> FastAPI:
     config.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     engine = make_engine(config.db_url)
     run_migrations(engine)
 
-    app = FastAPI(title="Oppwire", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    secrets = secrets or SecretStore()
+    session_factory = make_session_factory(engine)
+    worker = Worker(session_factory, secrets)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        task = asyncio.create_task(worker.run_forever()) if config.run_worker else None
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(title="Oppwire", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.config = config
     app.state.admin_token = admin_token
     app.state.engine = engine
-    app.state.session_factory = make_session_factory(engine)
+    app.state.session_factory = session_factory
+    app.state.secrets = secrets
+    app.state.worker = worker
     app.state.pair_limiter = FailureLimiter(limit=5, window=60)
 
     # Added last = outermost: host check runs before anything else (DNS-rebinding guard).
@@ -53,4 +75,5 @@ def create_app(config: Config, admin_token: str) -> FastAPI:
     app.include_router(pairing.router)
     app.include_router(ingest.router)
     app.include_router(admin.router)
+    app.include_router(llm_admin.router)
     return app

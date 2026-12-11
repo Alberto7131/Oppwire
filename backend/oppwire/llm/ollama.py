@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import httpx
+
+from ..schemas import ClassificationOut
+from .base import (PostView, ProviderError, ProviderStatus, UserPrefs, ask_with_repair, response_schema, system_prompt, user_payload)
+
+DEFAULT_BASE = "http://127.0.0.1:11434"
+DEFAULT_MODEL = "llama3.2:3b"
+
+
+class OllamaProvider:
+    name = "ollama"
+
+    def __init__(self, base_url: str | None = None, model: str | None = None, timeout: float = 300):
+        self.base = (base_url or DEFAULT_BASE).rstrip("/")
+        self.model = model or DEFAULT_MODEL
+        self.timeout = timeout
+
+    async def _chat(self, client: httpx.AsyncClient, messages: list[dict]) -> str:
+        r = await client.post(f"{self.base}/api/chat", json={"model": self.model, "messages": messages, "stream": False,
+                                                            "format": response_schema(), "options": {"temperature": 0}})
+        if r.status_code == 404:
+            raise ProviderError(f"Model '{self.model}' is not pulled. Run: ollama pull {self.model}")
+        if r.status_code >= 400:
+            raise ProviderError(f"Ollama returned HTTP {r.status_code}.")
+        try:
+            return r.json()["message"]["content"] or ""
+        except (ValueError, KeyError, TypeError):
+            raise ProviderError("Ollama returned an unexpected response shape.") from None
+
+    async def classify_batch(self, posts: list[PostView], prefs: UserPrefs) -> list[ClassificationOut]:
+        if not posts:
+            return []
+        base = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user_payload(posts, prefs)}]
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                return await ask_with_repair(lambda m: self._chat(client, m), base, posts)
+        except httpx.HTTPError as e:
+            raise ProviderError(f"Could not reach Ollama ({type(e).__name__}). Is it running?") from None
+
+    async def health(self) -> ProviderStatus:
+        s = ProviderStatus(provider=self.name, ok=False)
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(f"{self.base}/api/tags")
+            r.raise_for_status()
+            names = {m.get("name") for m in r.json().get("models", [])}
+        except (httpx.HTTPError, ValueError):
+            return s.model_copy(update={"installed": False, "message": f"Ollama is not reachable at {self.base}.",
+                                        "hint": "Install Ollama from ollama.com and start it."})
+        s.installed = True
+        if self.model not in names and f"{self.model}:latest" not in names:
+            return s.model_copy(update={"model_available": False, "message": f"Model '{self.model}' is not pulled yet.",
+                                        "hint": f"ollama pull {self.model}"})
+        return s.model_copy(update={"ok": True, "model_available": True, "message": f"Ollama ready (model {self.model})."})

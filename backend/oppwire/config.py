@@ -18,6 +18,7 @@ class Config:
     extension_id: str | None = None
     tauri_origins: tuple[str, ...] = DEFAULT_TAURI_ORIGINS
     allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")
+    run_worker: bool = True
 
     @property
     def db_url(self) -> str:
