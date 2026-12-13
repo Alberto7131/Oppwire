@@ -1,4 +1,6 @@
 from conftest import EXT_ID, make_post
+from oppwire.models import Post
+from oppwire.schemas import post_id
 
 
 def test_auth_required(client, admin):
@@ -98,3 +100,23 @@ def test_dev_origin_opt_in():
     from oppwire.config import load_config
     assert "http://localhost:1420" not in load_config({}).cors_origins
     assert "http://localhost:1420" in load_config({"OPPWIRE_DEV_ORIGIN": "http://localhost:1420"}).cors_origins
+
+
+def test_new_media_links_reopen_a_failed_read(client, dev, app):
+    def send(name):
+        media = [{"type": "image", "url": f"https://pbs.twimg.com/{name}.jpg"}]
+        client.post("/ingest", json={"posts": [make_post(1, media=media)]}, headers=dev)
+
+    def row():
+        with app.state.session_factory() as s:
+            return s.get(Post, post_id("x", "1"))
+
+    send("a")
+    with app.state.session_factory() as s:
+        p = s.get(Post, post_id("x", "1"))
+        p.media_status, p.media_attempts, p.media_error = "failed", 2, "HTTP 403"
+        s.commit()
+    send("a")
+    assert (row().media_status, row().media_attempts) == ("failed", 2)
+    send("b")
+    assert (row().media_status, row().media_attempts, row().media_error) == (None, 0, None)

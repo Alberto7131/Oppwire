@@ -18,7 +18,10 @@ router = APIRouter()
 
 def _apply(row: Post, p: PostIn) -> None:
     row.author, row.author_url, row.text = p.author, p.author_url, p.text
-    row.media = [m.model_dump() for m in p.media]
+    media = [m.model_dump() for m in p.media]
+    if media != row.media and row.media_status in ("failed", "skipped"):  # fresh links are worth another try
+        row.media_status, row.media_error, row.media_attempts = None, None, 0
+    row.media = media
     row.url, row.posted_at, row.extractor_version = p.url, p.posted_at, p.extractor_version
 
 

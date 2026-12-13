@@ -27,3 +27,22 @@ def test_0002_keeps_posts_and_swaps_devices_for_paired_extensions(tmp_path):
         assert c.execute(sa.text("SELECT text FROM posts")).scalar() == "hello"
         tables = set(sa.inspect(c).get_table_names())
     assert "paired_extensions" in tables and "devices" not in tables
+
+
+def test_0003_adds_media_columns_and_keeps_posts(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "oppwire" / "migrations"))
+
+    def run(target):
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            command.upgrade(cfg, target)
+
+    run("0002")
+    with engine.begin() as c:
+        c.execute(sa.text("INSERT INTO posts (id, source, native_id, author, text, media, seen_at, extractor_version, ingested_at) "
+                          "VALUES ('p1', 'x', '1', 'a', 'hello', '[]', '2026-01-01', '1', '2026-01-01')"))
+    run("head")
+    with engine.connect() as c:
+        assert c.execute(sa.text("SELECT media_text, media_status, media_attempts FROM posts")).one() == (None, None, 0)
