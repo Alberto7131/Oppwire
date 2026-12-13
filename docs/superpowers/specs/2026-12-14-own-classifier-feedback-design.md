@@ -42,6 +42,7 @@ Items marked (my call) were not discussed; overrule any of them.
 
 ### Taste learner
 - Positive: saved or done. Negative: dismissed. Opening a post counts as neither (my call).
+- The example posts stand for "neither", so a post unlike what was kept or dismissed does not move.
 - Does nothing until there are at least 5 of each (my call).
 - Shifts priority by -1, 0 or +1, on top of whatever classified the post, AI provider included (my call). Boost rules in the app still apply after it.
 

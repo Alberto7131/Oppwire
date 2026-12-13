@@ -24,6 +24,7 @@ SEED_PATH = PROMPT_PATH.parent / "seed_posts.jsonl"
 CHUNK = 128
 MAX_LABELLED = 5000
 MIN_EACH = 5  # kept and dismissed posts needed before ordering learns anything
+TASTE_CUT = 0.35  # of three classes; measured so that posts like neither side almost never move
 CORRECTION_WEIGHT = 5.0
 
 
@@ -125,8 +126,11 @@ class Learner:
         rated = [("keep" if saved or done else "drop", vector) for saved, done, dismissed, vector in said
                  if saved or done or dismissed]
         kept = sum(label == "keep" for label, _ in rated)
-        self.taste_head = (fit(_matrix([v for _, v in rated]), [label for label, _ in rated], np.ones(len(rated)))
-                           if min(kept, len(rated) - kept) >= MIN_EACH else None)
+        self.taste_head = None
+        if min(kept, len(rated) - kept) >= MIN_EACH:
+            # The example posts stand for "neither": with only keep and drop, every unrelated post would land on one side.
+            self.taste_head = fit(np.vstack([_matrix([v for _, v in rated]), vectors]),
+                                  [label for label, _ in rated] + ["other"] * len(categories), np.ones(len(rated) + len(categories)))
 
     def _set_taste(self, db: Session, only: list[str] | None) -> None:
         if only is not None and not only:
@@ -140,8 +144,9 @@ class Learner:
             return
         shift = np.zeros(len(rows), dtype=int)
         if self.taste_head is not None:
-            keep = self.taste_head.proba(_matrix([v for _, _, v in rows]))[:, self.taste_head.classes.index("keep")]
-            shift = np.where(keep >= 0.7, 1, np.where(keep <= 0.3, -1, 0))
+            probabilities = self.taste_head.proba(_matrix([v for _, _, v in rows]))
+            keep, drop = (probabilities[:, self.taste_head.classes.index(label)] for label in ("keep", "drop"))
+            shift = np.where((keep >= TASTE_CUT) & (keep > drop), 1, np.where((drop >= TASTE_CUT) & (drop > keep), -1, 0))
         if changed := [{"id": post_id, "taste": int(s)} for (post_id, old, _), s in zip(rows, shift) if old != s]:
             db.execute(update(Post), changed)
 

@@ -171,3 +171,15 @@ def test_a_vector_for_text_that_changed_meanwhile_is_not_stored(ctx, app):
     ctx.step()
     with app.state.session_factory() as s:
         assert s.get(Embedding, pid) is None
+
+
+def test_taste_leaves_posts_like_neither_side_alone(ctx):
+    liked = [ctx.add(f"rust compiler systems work {i}") for i in range(5)]
+    hated = [ctx.add(f"crypto airdrop moon token {i}") for i in range(5)]
+    ordinary = ctx.add("meetup rsvp join evening token")  # one word in common with the dismissed ones
+    for p in liked:
+        ctx.send(p, saved=True)
+    for p in hated:
+        ctx.send(p, dismissed=True)
+    ctx.step()
+    assert ctx.taste(ordinary) == 0

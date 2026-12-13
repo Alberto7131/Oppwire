@@ -39,6 +39,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 - Chrome extension (Manifest V3) that reads posts as you scroll Instagram, LinkedIn, X and YouTube, queues them offline and sends them to the local backend
 - One-time pairing code to link the extension to the desktop app; devices can be revoked
 - Local backend (FastAPI + SQLite) that ingests posts and classifies them as opportunity, event, concept, news or noise, with a priority from 1 to 5
+- Its own classifier: a multilingual embedding model on your machine (about 120 MB, downloaded on first run) under keyword rules for promos, deadlines and urgency. It learns categories from your corrections, and once you have kept and dismissed five posts each it moves similar ones up or down a step
 - Reads the text in post images with Tesseract (install it yourself, `brew install tesseract` on macOS) or your AI provider, then classifies the post with it
 - Reads video posts: YouTube captions, otherwise speech transcribed on your machine with faster-whisper (videos up to 15 minutes; the model is downloaded on first use)
 - Pluggable classifier: off, built-in rules, Claude Code CLI, Anthropic API, OpenAI-compatible API or Ollama. API keys are kept in the OS keychain
@@ -58,7 +59,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 
 ## How it works (planned)
 
-This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text, YouTube captions and speech transcription are built, but the local-model engine and on-screen text from video frames are not.
+This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text, YouTube captions and speech transcription are built, as are local embeddings and the feedback-trained classifier; deduplication, entity extraction, extractive summaries and on-screen text from video frames are not.
 
 ```mermaid
 flowchart LR
@@ -79,7 +80,7 @@ flowchart LR
         NORM[Normalise + dedupe]
         ENT[Entity extraction<br/>rules + GLiNER]
         EMB[Local embeddings]
-        CLS[SetFit classifier]
+        CLS[Classifier on the embeddings]
         PRI[Priority score]
         SUM[Extractive summary]
     end
@@ -97,7 +98,7 @@ flowchart LR
    - normalise and deduplicate
    - extract entities with rules (URLs, dates, deadlines, hashtags, mentions) and GLiNER with custom labels
    - compute local embeddings for relevance to your interests, clustering and the concept radar
-   - classify with your own SetFit model, trained on your labels and feedback
+   - classify with a small model on top of the embeddings, trained on your corrections and feedback (built)
    - score priority from relevance, urgency, trust, novelty and feedback, using a weighted formula you can tune
    - write extractive summaries
 4. **Show** everything in the app: ranked feed, categories, concept radar, search, labelling, preferences, and desktop notifications above your threshold.
@@ -108,7 +109,7 @@ flowchart LR
 - No Oppwire server, no account. The backend listens on `127.0.0.1` only and accepts requests only from the paired extension and the app.
 - Your logged-in sessions stay in your own browser.
 - The classifier is off by default. If you turn it on, you choose a local option (built-in rules, Ollama, Claude Code CLI) or your own API key. With a hosted provider, post text is sent to that provider. The core never depends on it.
-- Planned: models are downloaded on first run.
+- Models (classifier and speech) are downloaded from Hugging Face the first time they are needed. Your posts and feedback are not sent with them.
 
 ## Sources
 
@@ -132,13 +133,13 @@ Built:
 - **Desktop app:** Tauri 2, React 18 + Vite + TypeScript
 - **Backend (Tauri sidecar):** Python 3.12, FastAPI, SQLAlchemy + Alembic, SQLite, listening on localhost only
 - **Collector:** Chrome extension, Manifest V3, plain JavaScript
-- **Classification:** pluggable LLM providers with a rule-based fallback
+- **Classification:** multilingual-e5-small (ONNX) with logistic regression trained on your feedback, keyword rules, and optional LLM providers
 
 Planned:
 
 - **Storage:** sqlite-vec and FTS5
 - **Media:** faster-whisper, Tesseract, ffmpeg, yt-dlp
-- **NLP:** GLiNER, local embeddings, SetFit
+- **NLP:** GLiNER
 
 ## Roadmap
 
@@ -149,7 +150,7 @@ Build order:
 - [x] Pluggable LLM classification with a built-in fallback
 - [x] Connect the UI screens to real data
 - [x] Media pipeline: image text, YouTube captions, video speech
-- [ ] Own classifier and feedback loop
+- [x] Own classifier and feedback loop
 - [ ] Packaging polish: code signing, auto-update, installers for more platforms
 
 Later: Telegram, Discord, email newsletters, opportunity sites.
