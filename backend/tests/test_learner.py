@@ -183,3 +183,40 @@ def test_taste_leaves_posts_like_neither_side_alone(ctx):
         ctx.send(p, dismissed=True)
     ctx.step()
     assert ctx.taste(ordinary) == 0
+
+
+def _shifted(ctx):
+    """Five kept, five dismissed, and one post like each side that has moved."""
+    liked = [ctx.add(f"rust compiler systems work {i}") for i in range(5)]
+    hated = [ctx.add(f"crypto airdrop moon token {i}") for i in range(5)]
+    fresh = ctx.add("rust compiler systems work new")
+    for p in liked:
+        ctx.send(p, saved=True)
+    for p in hated:
+        ctx.send(p, dismissed=True)
+    ctx.step()
+    assert ctx.taste(fresh) == 1
+    return fresh, hated
+
+
+def test_taste_goes_away_when_the_model_cannot_load(ctx, seeds):
+    fresh, _ = _shifted(ctx)
+
+    def broken():
+        raise ModelUnavailable("offline")
+
+    ctx.learner = Learner(load=broken, seeds=seeds)
+    ctx.learner.load()
+    ctx.step()
+    assert ctx.taste(fresh) == 0
+
+
+def test_undo_also_clears_a_post_still_waiting_for_its_vector(ctx, app, monkeypatch):
+    fresh, hated = _shifted(ctx)
+    with app.state.session_factory() as s:
+        s.delete(s.get(Embedding, fresh))
+        s.commit()
+    monkeypatch.setattr("oppwire.learn.learner.CHUNK", 0)  # not embedded again yet
+    ctx.send(hated[0], dismissed=False)
+    ctx.step()
+    assert ctx.taste(fresh) == 0

@@ -53,6 +53,9 @@ class Learner:
     def step(self, db: Session, prefs: UserPrefs) -> dict:
         stats = {"embedded": 0, "retrained": False, "rescored": 0}
         if self.embedder is None:
+            if self.state == "unavailable":  # "keyword classifier, as before": shifts from an earlier run must not linger
+                self._clear_taste(db)
+                db.commit()
             return stats
         new = self._embed(db)
         stats["embedded"] = len(new)
@@ -61,6 +64,8 @@ class Learner:
         if retrain:
             self._train(db)
         only = None if retrain else new  # None means every post
+        if retrain and self.taste_head is None:
+            self._clear_taste(db)  # including posts that have no vector at the moment
         self._set_taste(db, only)
         stats["rescored"] = self._rescore(db, prefs, only)
         db.commit()
@@ -131,6 +136,10 @@ class Learner:
             # The example posts stand for "neither": with only keep and drop, every unrelated post would land on one side.
             self.taste_head = fit(np.vstack([_matrix([v for _, v in rated]), vectors]),
                                   [label for label, _ in rated] + ["other"] * len(categories), np.ones(len(rated) + len(categories)))
+
+    @staticmethod
+    def _clear_taste(db: Session) -> None:
+        db.execute(update(Post).where(Post.taste != 0).values(taste=0))
 
     def _set_taste(self, db: Session, only: list[str] | None) -> None:
         if only is not None and not only:
