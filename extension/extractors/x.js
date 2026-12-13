@@ -6,7 +6,7 @@ export const extractor = {
   version: '1',
   findPostNodes: (root) => outermost([...root.querySelectorAll(selectors.postNode)]),
   parse(node) {
-    // The first <time> in DOM order belongs to the main tweet (a quoted tweet's comes later).
+    // The first time match in DOM order belongs to the main tweet (a quoted tweet's comes later).
     const time = first(node, selectors.time);
     const link = time?.closest('a');
     const m = link?.getAttribute('href')?.match(new RegExp(selectors.statusPath));
@@ -23,7 +23,8 @@ export const extractor = {
         ...[...node.querySelectorAll(selectors.video)].map((v) => ({ type: 'video', url: abs(v.getAttribute('poster'), node) })),
       ].filter((x) => x.url),
       url: abs(link.getAttribute('href'), node),
-      posted_at: iso(time.getAttribute('datetime')),
+      // Newer markup has no datetime attribute; the tweet id is a snowflake that carries the time.
+      posted_at: iso(time.getAttribute('datetime') ?? Number(BigInt(m[1]) >> 22n) + 1288834974657),
     });
   },
 };

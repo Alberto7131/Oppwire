@@ -11,6 +11,23 @@
 
 Oppwire is a self-hosted desktop app that reads your social feeds and turns them into a categorised, prioritised stream of the events, opportunities and new ideas you would otherwise miss.
 
+## Screenshots
+
+The app running with its built-in sample data.
+
+<p><img src="assets/screenshots/feed.png" alt="Feed with a post open in the detail panel, showing its deadline and why it matched"></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/today.png" alt="Today screen: posts that need attention, sorted by deadline"></td>
+    <td width="50%"><img src="assets/screenshots/calendar.png" alt="Calendar month view with event and opportunity deadlines"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/sources.png" alt="Sources and Sync screen with the four sources and paired browsers"></td>
+    <td width="50%"><img src="assets/screenshots/ai-settings.png" alt="AI Settings screen with provider choices and image text reading"></td>
+  </tr>
+</table>
+
 ## Why Oppwire
 
 Useful information is buried in noisy feeds. It is spread across platforms, hidden in videos and images, and repeated in slightly different forms. Keeping up means doomscrolling, or checking several news sites and blogs by hand.

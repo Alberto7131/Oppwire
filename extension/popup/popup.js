@@ -4,7 +4,7 @@ import { flush, queuedCount } from '../lib/queue.js';
 import { SITES, SPEEDS, getSettings, getStatus, getToken, setSettings } from '../lib/settings.js';
 
 document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-const SITE_NAMES = { instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', youtube: 'YouTube' };
+const NAMES = { instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', youtube: 'YouTube' };
 const $ = (id) => document.getElementById(id);
 // Never overwrite a field the person is typing in: render() re-runs every few seconds.
 const setVal = (el, v) => { if (document.activeElement !== el) el.value = v; };
@@ -34,7 +34,7 @@ async function render() {
     box.className = 'switch';
     box.checked = settings.sites[s];
     box.addEventListener('change', () => setSettings({ sites: { [s]: box.checked } }));
-    label.append(box, SITE_NAMES[s]);
+    label.append(box, NAMES[s]);
     box.setAttribute('role', 'switch');
     return label;
   }));

@@ -7,6 +7,8 @@ export function loadFixture(site, file, url) {
   return new JSDOM(html, { url }).window.document;
 }
 
+export const loadHtml = (path, url) => new JSDOM(readFileSync(new URL(path, import.meta.url), 'utf8'), { url });
+
 /** In-memory stand-in for chrome.storage.local with the subset the extension uses. */
 export function installChrome() {
   const data = {};

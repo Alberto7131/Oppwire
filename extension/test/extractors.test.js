@@ -98,3 +98,20 @@ test('host routing', () => {
   assert.equal(extractorForHost('example.com'), null);
   assert.equal(extractorForHost('notx.com'), null);
 });
+
+test('x: id-suffix timeline markup parses, reposts and quotes are one post, ads yield null', () => {
+  const posts = parseAll('x', 'timeline.html', 'https://x.com/home');
+  assert.equal(posts.length, 2);
+  const [a, ad] = posts;
+  assert.equal(ad, null);
+  assert.equal(a.native_id, '2132014729333985765');
+  assert.equal(a.author, 'Alice');
+  assert.equal(a.author_url, 'https://x.com/alice_dev');
+  assert.equal(a.text, 'Hiring a Rust engineer.\nApply by Friday');
+  assert.equal(a.url, 'https://x.com/alice_dev/status/2132014729333985765');
+  assert.equal(a.posted_at, new Date(Number(2132014729333985765n >> 22n) + 1288834974657).toISOString());
+  assert.deepEqual(a.media, [
+    { type: 'image', url: 'https://pbs.twimg.com/media/abc.jpg' },
+    { type: 'video', url: 'https://pbs.twimg.com/amplify_video_thumb/1/img/v.jpg' },
+  ]);
+});

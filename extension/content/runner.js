@@ -15,6 +15,8 @@ let paired = 'checking…';
 const counts = { sent: 0, stored: 0 };
 
 const send = (posts) => {
+  // Reloading the extension orphans this script: chrome.runtime calls then throw, so stop scanning.
+  if (!chrome.runtime?.id) return scanner?.stop();
   trace('4 sending to service worker', { site: extractor.siteId, posts: posts.length });
   return chrome.runtime.sendMessage({ type: 'posts', posts })
     .then((r) => {

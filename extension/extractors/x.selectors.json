@@ -1,9 +1,9 @@
 {
-  "postNode": "article[data-testid='tweet']",
-  "text": "[data-testid='tweetText']",
-  "user": "[data-testid='User-Name']",
-  "time": "time[datetime]",
-  "image": "[data-testid='tweetPhoto'] img",
-  "video": "[data-testid='videoPlayer'] video",
+  "postNode": "article",
+  "text": "[data-testid='tweetText'], [id$='-text']",
+  "user": "[data-testid='User-Name'], [id$='-author']",
+  "time": "time[datetime], a[id$='-time']",
+  "image": "[data-testid='tweetPhoto'] img, [id$='-attachments'] img[src*='pbs.twimg.com/media/']",
+  "video": "[data-testid='videoPlayer'] video, [id$='-attachments'] video",
   "statusPath": "/status/(\\d+)"
 }
