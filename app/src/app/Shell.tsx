@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as backend from '../data/backend';
-import { useStore, type DevState } from '../data/store';
+import { useStore } from '../data/store';
 import { detailPost } from '../data/view';
 import { relAgo } from '../lib/time';
 import { getSetting, setSetting } from '../lib/settings';
@@ -70,12 +70,11 @@ export function Shell() {
       return { tone: 'warn' as const, title: `${name} extractor ${bad.health === 'broken' ? 'broken' : 'degraded'}.`, body: 'Some posts may be missing text.', to: 'sources' as Route, cta: 'Open Sources & Sync' };
     }
     if (store.aiError) return { tone: 'error' as const, title: 'AI provider error.', body: store.aiError, to: 'ai' as Route, cta: 'Open AI Settings' };
-    if (store.dev === 'syncing') return { tone: 'info' as const, title: 'Sync in progress.', body: 'Checking 4 sources.' };
     return null;
-  }, [store.connection, store.retryIn, store.backendError, store.sources, store.aiError, store.dev]);
+  }, [store.connection, store.retryIn, store.backendError, store.sources, store.aiError]);
 
   const lastSeen = all.length ? relAgo(all.map((p) => p.seenAt).sort().at(-1)) : null;
-  const syncState = store.connection === 'offline' ? 'offline' : store.dev === 'syncing' ? 'syncing' : 'idle';
+  const syncState = store.connection === 'offline' ? 'offline' : 'idle';
 
   const paletteGroups = useMemo(() => {
     const nav: CommandItem[] = [...NAV, ...NAV_LOWER].map((n) => ({ label: n.label, icon: n.icon, kbd: ({ today: 'g t', feed: 'g f', calendar: 'g c' } as Record<string, string>)[n.route], onRun: () => go(n.route) }));
@@ -126,7 +125,6 @@ export function Shell() {
       </div>
       {paletteOpen ? <div className="ow-backdrop ow-backdrop--palette" onMouseDown={(e) => { if (e.target === e.currentTarget) setPaletteOpen(false); }}><CommandPalette groups={paletteGroups} onClose={() => setPaletteOpen(false)} /></div> : null}
       <Toasts />
-      {import.meta.env.DEV ? <DevPanel showOnboarding={() => setRoute('onboarding')} /> : null}
     </div>
   );
 }
@@ -139,22 +137,6 @@ function Toasts() {
         <Toast key={t.id} tone={t.tone} title={t.title} onClose={() => dismissToast(t.id)}
           action={t.undo ? <Button variant="ghost" size="sm" onClick={() => { t.undo?.(); dismissToast(t.id); }}>Undo</Button> : undefined}>{t.body}</Toast>
       ))}
-    </div>
-  );
-}
-
-const DEV_STATES: [DevState, string][] = [['normal', 'Normal'], ['empty', 'Empty'], ['not-paired', 'Not paired'], ['loading', 'Loading'], ['offline', 'Offline'], ['extractor', 'Extractor'], ['ai-error', 'AI error'], ['syncing', 'Syncing'], ['caught-up', 'Caught up']];
-
-function DevPanel({ showOnboarding }: { showOnboarding: () => void }) {
-  const { dev, setDev, mode, setMode } = useStore();
-  const [open, setOpen] = useState(false);
-  if (!open) return <div className="dev-panel"><Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Dev states</Button></div>;
-  return (
-    <div className="dev-panel" role="group" aria-label="Dev state toggles">
-      <Button size="sm" variant="ghost" icon="x" iconOnly aria-label="Hide dev states" onClick={() => setOpen(false)} />
-      {DEV_STATES.map(([v, label]) => <Button key={v} size="sm" variant={dev === v ? 'primary' : 'ghost'} onClick={() => setDev(v)}>{label}</Button>)}
-      <Button size="sm" variant="ghost" onClick={showOnboarding}>Onboarding</Button>
-      <Button size="sm" variant={mode === 'mock' ? 'secondary' : 'ghost'} onClick={() => setMode(mode === 'mock' ? 'live' : 'mock')}>{mode === 'mock' ? 'Mock data' : 'Live data'}</Button>
     </div>
   );
 }

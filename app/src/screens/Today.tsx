@@ -17,7 +17,7 @@ const SECTIONS: { category: Category; label: string }[] = [
 
 export function Today({ go }: { go: (r: Route) => void }) {
   const { open } = useVisiblePosts();
-  const { postsLoading, mode, devices, dev } = useStore();
+  const { postsLoading, mode, devices } = useStore();
   const [showLow, setShowLow] = useState(false);
   const skeleton = useDelayed(postsLoading);
 
@@ -28,7 +28,7 @@ export function Today({ go }: { go: (r: Route) => void }) {
     .sort(byDeadline).slice(0, 5);
   const shown = new Set(attention.map((p) => p.id));
   const sections = SECTIONS.map((s) => ({ ...s, posts: rest.filter((p) => p.category === s.category && !shown.has(p.id)).sort((a, b) => b.priority - a.priority) }));
-  const lowCount = low.length + (mode === 'mock' && dev === 'normal' ? LOW_PRIORITY_HIDDEN : 0);
+  const lowCount = low.length + (mode === 'mock' ? LOW_PRIORITY_HIDDEN : 0);
 
   useListIds([...attention, ...sections.flatMap((s) => s.posts), ...(showLow ? low : [])].map((p: Post) => p.id));
 

@@ -6,14 +6,10 @@ import { applyRules, interestsFrom } from '../lib/rank';
 import type { BoostRule, PairedBrowser, Post, PostFlags, Preferences, SourceInfo } from './types';
 import { getSetting, setSetting } from '../lib/settings';
 
-/** Dev toggles so every state is reachable without breaking the real thing. */
-export type DevState = 'normal' | 'empty' | 'loading' | 'offline' | 'extractor' | 'ai-error' | 'syncing' | 'caught-up' | 'not-paired';
-
 export interface ToastItem { id: number; title: string; body?: string; tone?: 'neutral' | 'ok' | 'warn' | 'error'; undo?: () => void }
 
 interface Store {
   mode: 'live' | 'mock';
-  setMode: (m: 'live' | 'mock') => void;
   connection: 'connecting' | 'online' | 'offline';
   retryIn: number;
   backendError: string | null;
@@ -33,8 +29,6 @@ interface Store {
   setRules: (r: BoostRule[]) => void;
   aiError: string | null;
   setAiError: (e: string | null) => void;
-  dev: DevState;
-  setDev: (d: DevState) => void;
   toasts: ToastItem[];
   toast: (t: Omit<ToastItem, 'id'>) => void;
   dismissToast: (id: number) => void;
@@ -52,7 +46,7 @@ const POLL_MS = 15_000;
 const RETRY_S = 12;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<'live' | 'mock'>(backend.inTauri() ? 'live' : 'mock');
+  const mode: Store['mode'] = backend.inTauri() ? 'live' : 'mock';
   const [connection, setConnection] = useState<Store['connection']>(backend.inTauri() ? 'connecting' : 'online');
   const [retryIn, setRetryIn] = useState(RETRY_S);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -72,7 +66,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const blocked = useRef(prefs.blockedAuthors);
   blocked.current = prefs.blockedAuthors;
   const [aiError, setAiError] = useState<string | null>(null);
-  const [dev, setDev] = useState<DevState>('normal');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const seq = useRef(0);
   const live = mode === 'live';
@@ -152,15 +145,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTimeout(() => dismissToast(id), t.undo ? 8000 : 5000);
   }, [dismissToast]);
 
-  // ---- dev-state overrides applied on top of the real data ----
-  const posts = useMemo(() => {
-    if (dev === 'empty' || dev === 'not-paired') return [];
-    if (dev === 'caught-up') return (live ? livePosts : MOCK_POSTS).map((p) => ({ ...p, priority: Math.min(p.priority, 3) as Post['priority'], deadline: null }));
-    // Sample posts already include their boosts.
-    return live ? livePosts.map((p) => applyRules(p, rules)) : MOCK_POSTS;
-  }, [dev, live, livePosts, rules]);
-
-  const devices = dev === 'not-paired' ? [] : live ? liveDevices : mockDevices;
+  // Sample posts already include their boosts.
+  const posts = useMemo(() => (live ? livePosts.map((p) => applyRules(p, rules)) : MOCK_POSTS), [live, livePosts, rules]);
+  const devices = live ? liveDevices : mockDevices;
   const sources = useMemo<SourceInfo[]>(() => {
     if (!live) return mockSources;
     // Derived from stored posts. The backend does not track extractor health, so every source reads ok.
@@ -170,13 +157,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return { source, enabled: !hiddenSources.includes(source), lastSynced: latest ? `${relAgo(new Date(latest).toISOString())} ago` : 'never', postsToday: mine.filter((p) => Date.now() - Date.parse(p.seenAt) < 86_400_000).length, health: 'ok' as const };
     });
   }, [live, mockSources, livePosts, hiddenSources]);
-  const srcs = useMemo(() => (dev === 'extractor' ? sources.map((s) => (s.source === 'linkedin' ? { ...s, health: 'degraded' as const } : s.source === 'x' ? { ...s, health: 'broken' as const } : s)) : sources), [dev, sources]);
-
   const value: Store = {
-    mode, setMode, connection: dev === 'offline' ? 'offline' : connection, retryIn, backendError, posts, postsLoading: dev === 'loading' || postsLoading, flags, setFlag,
-    devices, refreshDevices, removeDevice, sources: srcs, setSourceEnabled, prefs, setPrefs, rules, setRules,
-    aiError: dev === 'ai-error' ? 'Claude Code CLI is not logged in. Run `claude login` on this machine.' : aiError, setAiError,
-    dev: dev === 'syncing' ? 'syncing' : dev, setDev, toasts, toast, dismissToast,
+    mode, connection, retryIn, backendError, posts, postsLoading, flags, setFlag,
+    devices, refreshDevices, removeDevice, sources, setSourceEnabled, prefs, setPrefs, rules, setRules,
+    aiError, setAiError, toasts, toast, dismissToast,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
