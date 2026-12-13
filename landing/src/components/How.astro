@@ -1,0 +1,21 @@
+---
+import { how } from '../content/site';
+---
+<section id="how" class="wrap py-24">
+  <h2 class="h2 reveal">{how.title}</h2>
+  <p class="lead mt-4">{how.body}</p>
+  <div class="relative mt-14">
+    <div class="wire" aria-hidden="true"></div>
+    <ol class="grid gap-10 lg:grid-cols-4 lg:gap-6">
+      {how.steps.map((s, i) => (
+        <li class="relative flex gap-5 lg:flex-col">
+          <span class="relative grid size-10 shrink-0 place-items-center rounded-full border border-line-strong bg-bg font-mono text-sm text-accent-text" aria-hidden="true">{i + 1}</span>
+          <div>
+            <h3 class="text-lg font-semibold">{s.name}</h3>
+            <p class="mt-1.5 text-sm leading-6 text-muted">{s.text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

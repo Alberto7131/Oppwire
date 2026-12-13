@@ -1,0 +1,65 @@
+---
+import { AudioLines, ChevronRight, KeyRound, ScanText } from '@lucide/astro';
+import { categoryLabel, features as f, type Category } from '../content/site';
+import Chip from './Chip.astro';
+import Deadline from './Deadline.astro';
+const categories = Object.keys(categoryLabel) as Category[];
+---
+<section id="features" class="wrap py-24">
+  <h2 class="h2 reveal">{f.title}</h2>
+  <div class="mt-12 grid gap-4 md:grid-cols-6">
+    <article class="tile reveal flex flex-col justify-between gap-10 md:col-span-4">
+      <div>
+        <h3 class="text-2xl font-semibold tracking-tight">{f.local.title}</h3>
+        <p class="lead mt-2">{f.local.text}</p>
+      </div>
+      <ol class="flex flex-col gap-2 font-mono text-xs sm:flex-row sm:items-center">
+        {f.local.flow.map((step, i) => (
+          <>
+            {i > 0 && <li aria-hidden="true" class="hidden text-faint sm:block"><ChevronRight size={16} /></li>}
+            <li class="flex-1 rounded-md border border-line-strong bg-raised px-3 py-3 text-center">{step}</li>
+          </>
+        ))}
+      </ol>
+    </article>
+
+    <article class="tile reveal md:col-span-2">
+      <h3 class="text-lg font-semibold">{f.priorities.title}</h3>
+      <p class="mt-2 text-sm leading-6 text-muted">{f.priorities.text}</p>
+      {[[f.priorities.boostLabel, f.priorities.boost, 'text-accent-text'], [f.priorities.blockLabel, f.priorities.block, 'text-faint line-through']].map(([label, words, tone]) => (
+        <div class="mt-4 flex flex-wrap items-center gap-1.5">
+          <span class="w-11 text-xs text-muted">{label}</span>
+          {(words as string[]).map((w) => <span class={`ow-tag ${tone}`}>{w}</span>)}
+        </div>
+      ))}
+    </article>
+
+    <article class="tile reveal md:col-span-2">
+      <h3 class="text-lg font-semibold">{f.categories.title}</h3>
+      <p class="mt-2 text-sm leading-6 text-muted">{f.categories.text}</p>
+      <div class="mt-5 flex flex-wrap gap-2">{categories.map((c) => <Chip category={c} />)}</div>
+    </article>
+
+    <article class="tile reveal md:col-span-4">
+      <h3 class="text-lg font-semibold">{f.media.title}</h3>
+      <p class="mt-2 text-sm leading-6 text-muted">{f.media.text}</p>
+      <ul class="mt-5 grid gap-2 font-mono text-xs sm:grid-cols-2">
+        <li class="flex items-center gap-3 rounded-md border border-line bg-raised p-3"><AudioLines size={20} class="shrink-0 text-accent-text" aria-hidden="true" />{f.media.heard}</li>
+        <li class="flex items-center gap-3 rounded-md border border-line bg-raised p-3"><ScanText size={20} class="shrink-0 text-accent-text" aria-hidden="true" />{f.media.read}</li>
+      </ul>
+    </article>
+
+    <article class="tile reveal md:col-span-3">
+      <h3 class="text-lg font-semibold">{f.llm.title}</h3>
+      <p class="mt-2 text-sm leading-6 text-muted">{f.llm.text}</p>
+      <p class="mt-5 font-mono text-xs text-muted">{f.llm.state}</p>
+      <p class="mt-2 flex items-center gap-2 font-mono text-xs text-muted"><KeyRound size={14} aria-hidden="true" />{f.llm.keychain}</p>
+    </article>
+
+    <article class="tile reveal md:col-span-3">
+      <h3 class="text-lg font-semibold">{f.inApp.title}</h3>
+      <p class="mt-2 text-sm leading-6 text-muted">{f.inApp.text}</p>
+      <div class="mt-5 flex flex-wrap gap-2">{f.inApp.samples.map((d) => <Deadline {...d} />)}</div>
+    </article>
+  </div>
+</section>

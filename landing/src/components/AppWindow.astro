@@ -1,0 +1,35 @@
+---
+import { Calendar, Cpu, Inbox, List, Radio, SlidersHorizontal } from '@lucide/astro';
+import { alerts, app } from '../content/site';
+import AlertCard from './AlertCard.astro';
+const icons = [Inbox, List, Calendar, Radio, Cpu, SlidersHorizontal];
+---
+<figure class="mx-auto mt-14 max-w-5xl text-left">
+  <div class="tilt overflow-hidden rounded-lg border border-line-strong bg-surface" role="img" aria-label={app.label}>
+    <div aria-hidden="true">
+      <div class="flex h-10 items-center gap-2 border-b border-line bg-bg px-4">
+        {[0, 1, 2].map(() => <span class="size-3 rounded-full bg-line-strong"></span>)}
+        <span class="ml-3 text-xs text-faint">{app.windowTitle}</span>
+      </div>
+      <div class="flex">
+        <div class="hidden w-52 shrink-0 flex-col gap-0.5 border-r border-line bg-bg p-3 md:flex">
+          {app.nav.map((label, i) => {
+            const Glyph = icons[i];
+            return <span class:list={['ow-nav', { 'is-active': i === 0 }]}><Glyph size={16} class="ow-icon" /><span class="ow-nav__label">{label}</span></span>;
+          })}
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-3 p-3 sm:p-5">
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-xl font-semibold tracking-tight">{app.heading}</span>
+            <span class="font-mono text-xs text-muted">{app.status}</span>
+          </div>
+          <AlertCard alert={alerts.hackathon} />
+          <AlertCard alert={alerts.meetup} />
+          <AlertCard alert={alerts.concept} />
+          <span class="rounded-md border border-dashed border-line-strong px-4 py-2.5 text-sm text-muted">{app.hidden}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption class="mt-6 text-center font-mono text-xs text-muted">{app.sample}</figcaption>
+</figure>

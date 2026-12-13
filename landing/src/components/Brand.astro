@@ -1,0 +1,10 @@
+---
+// Official marks from simple-icons, path unmodified. LinkedIn left simple-icons in v14, hence the v13 alias.
+import { siDiscord, siGithub, siInstagram, siTelegram, siX, siYoutube } from 'simple-icons';
+import { siLinkedin } from 'linkedin-icon';
+
+const icons = { youtube: siYoutube, instagram: siInstagram, linkedin: siLinkedin, x: siX, github: siGithub, telegram: siTelegram, discord: siDiscord };
+interface Props { name: keyof typeof icons; size?: number }
+const { name, size = 20 } = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icons[name].path} /></svg>

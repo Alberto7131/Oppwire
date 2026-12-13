@@ -1,0 +1,15 @@
+---
+import { rows } from '../content/site';
+import AlertCard from './AlertCard.astro';
+---
+<section class="wrap flex flex-col gap-20 py-24">
+  {rows.map((row, i) => (
+    <div class="reveal grid items-center gap-8 md:grid-cols-2 md:gap-14">
+      <div class:list={['min-w-0', { 'md:order-2': i % 2 === 1 }]}>
+        <h2 class="h2">{row.title}</h2>
+        <p class="lead mt-4">{row.text}</p>
+      </div>
+      <div class="min-w-0 rounded-lg border border-line bg-surface p-4 sm:p-8"><AlertCard alert={row.alert} /></div>
+    </div>
+  ))}
+</section>

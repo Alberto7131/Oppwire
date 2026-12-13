@@ -1,0 +1,38 @@
+---
+import { Menu, SunMoon } from '@lucide/astro';
+import { links, nav, ui } from '../content/site';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<header class="sticky top-0 z-50 border-b border-line bg-bg/75 backdrop-blur-md">
+  <div class="wrap flex h-16 items-center gap-2 sm:gap-6">
+    <a href="#top" class="mr-auto shrink-0" aria-label={ui.home}>
+      <img class="logo-dark h-8 w-auto sm:h-11" src={`${base}logo.svg`} alt="" width="117" height="32" />
+      <img class="logo-light h-8 w-auto sm:h-11" src={`${base}logo-light.svg`} alt="" width="117" height="32" />
+    </a>
+    <nav aria-label={ui.primaryNav} class="hidden md:block">
+      <ul class="flex gap-6 text-sm text-muted">
+        {nav.items.map((i) => <li><a class="hover:text-ink" href={i.href}>{i.label}</a></li>)}
+      </ul>
+    </nav>
+    <button id="theme" type="button" class="grid size-10 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink" aria-label={ui.themeToggle}>
+      <SunMoon size={18} />
+    </button>
+    <details id="menu" class="relative md:hidden">
+      <summary class="grid size-10 cursor-pointer list-none place-items-center rounded-md text-muted [&::-webkit-details-marker]:hidden" aria-label={ui.menu}><Menu size={20} /></summary>
+      <nav aria-label={ui.menu} class="absolute right-0 top-12 w-48 rounded-lg border border-line bg-raised p-2">
+        {nav.items.map((i) => <a class="block rounded-sm px-3 py-2 text-sm hover:bg-surface" href={i.href}>{i.label}</a>)}
+      </nav>
+    </details>
+    <a class="btn btn-primary !min-h-10 !px-4 text-sm" href={links.download}>{nav.cta}</a>
+  </div>
+</header>
+<script>
+  const root = document.documentElement;
+  document.getElementById('theme')!.addEventListener('click', () => {
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    try { localStorage.theme = next; } catch {}
+  });
+  const menu = document.getElementById('menu') as HTMLDetailsElement;
+  menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) menu.open = false; });
+</script>

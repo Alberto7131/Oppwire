@@ -1,0 +1,25 @@
+---
+import { Globe, Mail } from '@lucide/astro';
+import { sourceName, sources } from '../content/site';
+import Brand from './Brand.astro';
+---
+<section class="border-y border-line bg-surface py-10" aria-labelledby="sources-title">
+  <div class="wrap text-center">
+    <h2 id="sources-title" class="text-sm font-medium text-muted">{sources.title}</h2>
+    <ul class="mt-6 flex flex-wrap items-center justify-center gap-x-10 gap-y-5 text-lg font-medium">
+      {sources.live.map((s) => <li class="flex items-center gap-2.5"><Brand name={s} size={24} />{sourceName[s]}</li>)}
+    </ul>
+    <ul class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-faint">
+      <li class="font-mono text-xs">{sources.soonLabel}</li>
+      {sources.soon.map((s, i) => (
+        <li class="flex items-center gap-2">
+          {i === 0 && <Brand name="telegram" size={16} />}
+          {i === 1 && <Brand name="discord" size={16} />}
+          {i === 2 && <Mail size={16} aria-hidden="true" />}
+          {i === 3 && <Globe size={16} aria-hidden="true" />}
+          {s}
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

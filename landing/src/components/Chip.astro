@@ -1,0 +1,6 @@
+---
+import { categoryLabel, type Category } from '../content/site';
+interface Props { category: Category }
+const { category } = Astro.props;
+---
+<span class={`ow-chip ow-chip--${category}`}><span class="ow-chip__dot" aria-hidden="true"></span>{categoryLabel[category]}</span>

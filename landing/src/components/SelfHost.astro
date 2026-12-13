@@ -1,0 +1,24 @@
+---
+import { links, selfHost as s } from '../content/site';
+---
+<section id="self-host" class="border-y border-line bg-surface py-24">
+  <div class="wrap grid items-center gap-12 lg:grid-cols-2">
+    <div class="reveal min-w-0">
+      <h2 class="h2">{s.title}</h2>
+      <p class="lead mt-4">{s.body}</p>
+      <img class="mt-6" src={links.starsBadge} alt={s.badgeAlt} height="20" loading="lazy" />
+      <p class="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+        <a class="link" href={links.repo}>{s.repo}</a>
+        <a class="link" href={links.licence}>{s.licence}</a>
+      </p>
+    </div>
+    <div data-theme="dark" class="reveal min-w-0 overflow-hidden rounded-lg border border-line-strong bg-bg text-ink">
+      <p class="border-b border-line px-4 py-2 font-mono text-xs text-muted">{s.terminalLabel}</p>
+      <pre tabindex="0" class="overflow-x-auto p-4 font-mono text-[13px] leading-7"><code>{s.steps.map((step) => (
+        'cmd' in step
+          ? <span class="block whitespace-pre-wrap break-all"><span class="select-none text-accent">$ </span>{step.cmd}</span>
+          : <span class="block whitespace-pre-wrap text-muted"># {step.comment}</span>
+      ))}</code></pre>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,6 @@
+---
+import { Clock } from '@lucide/astro';
+interface Props { tone: 'error' | 'warn' | 'neutral'; text: string; num: string }
+const { tone, text, num } = Astro.props;
+---
+<span class={`ow-deadline ow-deadline--${tone}`}><Clock size={13} />{text}<span class="ow-deadline__num">{num}</span></span>

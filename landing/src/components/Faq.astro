@@ -1,0 +1,17 @@
+---
+import { Plus } from '@lucide/astro';
+import { faq } from '../content/site';
+---
+<section id="faq" class="wrap max-w-3xl py-24">
+  <h2 class="h2 reveal">{faq.title}</h2>
+  <div class="mt-8 border-t border-line">
+    {faq.items.map((item) => (
+      <details name="faq" class="group border-b border-line">
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-medium [&::-webkit-details-marker]:hidden">
+          {item.q}<Plus size={18} class="shrink-0 text-muted group-open:rotate-45" aria-hidden="true" />
+        </summary>
+        <p class="pb-5 leading-7 text-muted">{item.a}</p>
+      </details>
+    ))}
+  </div>
+</section>

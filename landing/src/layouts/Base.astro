@@ -1,0 +1,45 @@
+---
+import '../../../app/src/styles/tokens.css';
+import '../../../app/src/styles/bundle.css';
+import '../styles/global.css';
+import geist400 from '../../../app/src/styles/fonts/Geist-400.woff2?url';
+import geist600 from '../../../app/src/styles/fonts/Geist-600.woff2?url';
+import { meta } from '../content/site';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const url = new URL(base, Astro.site).href;
+const og = new URL(`${base}og.png`, Astro.site).href;
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta.title}</title>
+    <meta name="description" content={meta.description} />
+    <link rel="canonical" href={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={meta.title} />
+    <meta property="og:description" content={meta.description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={og} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={meta.ogAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={meta.title} />
+    <meta name="twitter:description" content={meta.description} />
+    <meta name="twitter:image" content={og} />
+    <link rel="icon" href={`${base}favicon.ico`} sizes="48x48" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="preload" href={geist400} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={geist600} as="font" type="font/woff2" crossorigin />
+    <script is:inline>
+      try { document.documentElement.dataset.theme = localStorage.theme === 'light' ? 'light' : 'dark'; } catch {}
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

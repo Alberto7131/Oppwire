@@ -1,0 +1,23 @@
+{
+  "name": "oppwire-landing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node test.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@lucide/astro": "^1.91.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.1",
+    "linkedin-icon": "npm:simple-icons@^13.21.0",
+    "simple-icons": "^16.40.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

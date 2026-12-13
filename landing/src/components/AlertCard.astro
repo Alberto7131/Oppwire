@@ -1,0 +1,31 @@
+---
+// Same markup as app/src/ui/PostCard.tsx, styled by the app's bundle.css.
+import { AtSign, Briefcase, Camera, Play } from '@lucide/astro';
+import { sourceName, type Alert } from '../content/site';
+import Chip from './Chip.astro';
+import Deadline from './Deadline.astro';
+
+interface Props { alert: Alert }
+const { alert: a } = Astro.props;
+const Glyph = { linkedin: Briefcase, x: AtSign, instagram: Camera, youtube: Play }[a.source];
+---
+<div class="ow-card">
+  <div class="ow-card__head">
+    <span class={`ow-source ow-source--${a.source}`}>
+      <span class="ow-source__glyph" title={sourceName[a.source]}><Glyph size={13} class="ow-icon" /></span>
+    </span>
+    <span class="ow-card__author">{a.author}</span>
+    <span class="ow-card__seen">{a.seen}</span>
+    <span class="ow-card__spacer"></span>
+    <span class="ow-prio" role="img" aria-label={`Priority ${a.priority} of 5`}>
+      {[1, 2, 3, 4, 5].map((i) => <span class:list={['ow-prio__bar', { 'is-on': i <= a.priority }]} />)}
+    </span>
+  </div>
+  <div class="ow-card__title">{a.title}</div>
+  <p class="ow-card__summary">{a.summary}</p>
+  <div class="ow-card__meta">
+    <Chip category={a.category} />
+    {a.deadline && <Deadline {...a.deadline} />}
+    {a.tags?.map((t) => <span class="ow-tag">{t}</span>)}
+  </div>
+</div>
