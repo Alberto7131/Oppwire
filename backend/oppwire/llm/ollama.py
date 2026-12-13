@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 from ..schemas import ClassificationOut
-from .base import (PostView, ProviderError, ProviderStatus, UserPrefs, ask_with_repair, response_schema, system_prompt, user_payload)
+from .base import (IMAGE_PROMPT, PostView, ProviderError, ProviderStatus, UserPrefs, ask_with_repair, response_schema, system_prompt, user_payload)
 
 DEFAULT_BASE = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "llama3.2:3b"
@@ -17,9 +19,9 @@ class OllamaProvider:
         self.model = model or DEFAULT_MODEL
         self.timeout = timeout
 
-    async def _chat(self, client: httpx.AsyncClient, messages: list[dict]) -> str:
+    async def _chat(self, client: httpx.AsyncClient, messages: list[dict], **extra) -> str:
         r = await client.post(f"{self.base}/api/chat", json={"model": self.model, "messages": messages, "stream": False,
-                                                            "format": response_schema(), "options": {"temperature": 0}})
+                                                            "options": {"temperature": 0}, **extra})
         if r.status_code == 404:
             raise ProviderError(f"Model '{self.model}' is not pulled. Run: ollama pull {self.model}")
         if r.status_code >= 400:
@@ -35,7 +37,15 @@ class OllamaProvider:
         base = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user_payload(posts, prefs)}]
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                return await ask_with_repair(lambda m: self._chat(client, m), base, posts)
+                return await ask_with_repair(lambda m: self._chat(client, m, format=response_schema()), base, posts)
+        except httpx.HTTPError as e:
+            raise ProviderError(f"Could not reach Ollama ({type(e).__name__}). Is it running?") from None
+
+    async def read_image(self, data: bytes, mime: str) -> str:
+        messages = [{"role": "user", "content": IMAGE_PROMPT, "images": [base64.b64encode(data).decode()]}]
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                return (await self._chat(client, messages)).strip()
         except httpx.HTTPError as e:
             raise ProviderError(f"Could not reach Ollama ({type(e).__name__}). Is it running?") from None
 

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import base64
+
 import anthropic
 
 from ..schemas import ClassificationOut
-from .base import (NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, SchemaError, UserPrefs,
+from .base import (IMAGE_PROMPT, NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, SchemaError, UserPrefs,
                    response_schema, system_prompt, user_payload, validate_results)
 
 DEFAULT_MODEL = "claude-haiku-5-5"
@@ -50,6 +52,16 @@ class AnthropicAPIProvider:
         if block is None:
             raise SchemaError("model did not call the classification tool")
         return validate_results(block.input, posts)
+
+    async def read_image(self, data: bytes, mime: str) -> str:
+        source = {"type": "base64", "media_type": mime, "data": base64.b64encode(data).decode()}
+        try:
+            msg = await self._client.messages.create(
+                model=self.model, max_tokens=1024,
+                messages=[{"role": "user", "content": [{"type": "image", "source": source}, {"type": "text", "text": IMAGE_PROMPT}]}])
+        except anthropic.AnthropicError as e:
+            raise self._map(e) from None
+        return "\n".join(b.text for b in msg.content if b.type == "text").strip()
 
     async def health(self) -> ProviderStatus:
         s = ProviderStatus(provider=self.name, ok=False, installed=True)

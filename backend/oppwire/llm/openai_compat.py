@@ -1,10 +1,12 @@
 """Any OpenAI-compatible /chat/completions endpoint: OpenAI, Gemini's compat endpoint, OpenRouter, Groq, LM Studio, vLLM."""
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 from ..schemas import ClassificationOut
-from .base import (NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, UserPrefs, ask_with_repair,
+from .base import (IMAGE_PROMPT, NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, UserPrefs, ask_with_repair,
                    response_schema, system_prompt, user_payload)
 
 
@@ -65,6 +67,18 @@ class OpenAICompatibleProvider:
                 return await ask_with_repair(lambda m: self._chat(client, m), base, posts)
         except httpx.HTTPError as e:
             raise ProviderError(f"Could not reach the provider ({type(e).__name__}).") from None
+
+    async def read_image(self, data: bytes, mime: str) -> str:
+        url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
+        content = [{"type": "text", "text": IMAGE_PROMPT}, {"type": "image_url", "image_url": {"url": url}}]
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                r = await client.post(f"{self.base}/chat/completions", headers=self._headers,
+                                      json={"model": self.model, "messages": [{"role": "user", "content": content}], "temperature": 0})
+        except httpx.HTTPError as e:
+            raise ProviderError(f"Could not reach the provider ({type(e).__name__}).") from None
+        self._check(r)
+        return self._content(r).strip()
 
     async def health(self) -> ProviderStatus:
         s = ProviderStatus(provider=self.name, ok=False, installed=True)
