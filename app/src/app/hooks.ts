@@ -15,11 +15,12 @@ export function useDelayed(loading: boolean, ms = 300): boolean {
 
 /** Posts the user has not dismissed or blocked. `open` also drops the ones marked done. */
 export function useVisiblePosts(): { all: Post[]; open: Post[] } {
-  const { posts, flags, prefs } = useStore();
+  const { posts, flags, prefs, sources, mode } = useStore();
   return useMemo(() => {
     const authors = new Set(prefs.blockedAuthors.map((a) => a.toLowerCase()));
     const words = prefs.blockedKeywords.map((w) => w.toLowerCase());
-    const all = posts.filter((p) => !flags[p.id]?.dismissed && !authors.has(p.author.toLowerCase()) && !words.some((w) => p.text.toLowerCase().includes(w)));
+    const off = new Set(mode === 'live' ? sources.filter((s) => !s.enabled).map((s) => s.source) : []);
+    const all = posts.filter((p) => !off.has(p.source) && !flags[p.id]?.dismissed && !authors.has(p.author.toLowerCase()) && !words.some((w) => p.text.toLowerCase().includes(w)));
     return { all, open: all.filter((p) => !flags[p.id]?.done) };
-  }, [posts, flags, prefs]);
+  }, [posts, flags, prefs, sources, mode]);
 }

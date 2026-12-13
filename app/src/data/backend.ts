@@ -69,24 +69,34 @@ function toPost(r: RawPost): Post {
   };
 }
 
-export async function fetchPosts(limit = 200): Promise<Post[]> {
-  const page = await api<{ items: RawPost[] }>(`/admin/posts?limit=${limit}`);
-  return page.items.map(toPost);
-}
+const MAX_POSTS = 2000;
 
-// ---- paired browsers ----
-interface RawDevice { id: number; name: string; created_at: string; last_seen_at: string | null; revoked: boolean }
+/** Follows the keyset cursor so the feed is not capped at one page. shortcut: newest 2000 only, add server-side filtering past that. */
+export async function fetchPosts(): Promise<Post[]> {
+  const out: RawPost[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { items: RawPost[]; next_cursor: string | null } = await api(`/admin/posts?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    out.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor && out.length < MAX_POSTS);
+  return out.map(toPost);
+}
+export const reclassifyPost = (id: string) => api<{ reset: number }>(`/admin/posts/${encodeURIComponent(id)}/reclassify`, { method: 'POST' });
+
+// ---- paired browsers (one row per browser profile's extension install) ----
+interface RawExtension { id: number; browser: string; profile_label: string; paired_at: string; last_seen_at: string | null; status: string }
 const ONLINE_MS = 2 * 60_000;
 
 export async function fetchDevices(): Promise<PairedBrowser[]> {
-  const rows = await api<RawDevice[]>('/admin/devices');
-  return rows.filter((d) => !d.revoked).map((d) => ({
-    id: d.id, name: d.name, meta: `Paired ${new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+  const rows = await api<RawExtension[]>('/admin/extensions');
+  return rows.map((d) => ({
+    id: d.id, name: d.profile_label, meta: `${d.browser}, paired ${new Date(d.paired_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
     online: d.last_seen_at != null && Date.now() - Date.parse(d.last_seen_at) < ONLINE_MS,
     lastSeen: d.last_seen_at ? `${relAgo(d.last_seen_at)} ago` : 'never', current: false,
   }));
 }
-export const revokeDevice = (id: number | string) => api<null>(`/admin/devices/${id}`, { method: 'DELETE' });
+export const revokeDevice = (id: number | string) => api<null>(`/admin/extensions/${id}`, { method: 'DELETE' });
 export const createPairingCode = () => api<{ code: string; expires_at: string }>('/admin/pairing-code', { method: 'POST' });
 
 // ---- AI settings ----

@@ -17,11 +17,11 @@ export function BrowserRow({ name, meta, online, lastSeen, current, icon, onRevo
       <span className="ow-brow__seen">{online ? <StatusPill status="ok">Online</StatusPill> : `seen ${lastSeen}`}</span>
       {confirm ? (
         <span className="ow-brow__confirm">
-          {`Revoke ${name}?`}
-          <Button variant="danger" size="sm" onClick={onRevoke}>Revoke</Button>
+          {`Unpair ${name}?`}
+          <Button variant="danger" size="sm" onClick={onRevoke}>Unpair</Button>
           <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>Cancel</Button>
         </span>
-      ) : <Button variant="ghost" size="sm" onClick={() => setConfirm(true)}>Revoke</Button>}
+      ) : <Button variant="ghost" size="sm" onClick={() => setConfirm(true)}>Unpair</Button>}
     </div>
   );
 }

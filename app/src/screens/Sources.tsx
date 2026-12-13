@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { relAgo } from '../lib/time';
 import { useStore } from '../data/store';
 import { Banner, BrowserRow, Button, EmptyState, SourceRow, StatusPill } from '../ui';
 import { PairingDialog } from './PairingDialog';
 
 export function Sources() {
-  const { sources, setSourceEnabled, devices, removeDevice, connection, retryIn, toast, posts } = useStore();
+  const { sources, setSourceEnabled, devices, removeDevice, connection, retryIn, toast, posts, mode } = useStore();
   const [pairing, setPairing] = useState(false);
   const online = connection === 'online';
   return (
@@ -23,7 +24,7 @@ export function Sources() {
               healthLabel={s.health === 'broken' ? 'Extractor broken' : s.healthLabel} />
           ))}
         </div>
-        <p className="body-sm screen__sub">Per-source sync status is sample data until the backend reports it.</p>
+        <p className="body-sm screen__sub">{mode === 'live' ? 'Counts come from stored posts. Turning a source off hides its posts here; pause collection itself from the extension popup.' : 'Sample data.'}</p>
       </section>
 
       <section className="section" aria-label="Paired browsers">
@@ -32,7 +33,7 @@ export function Sources() {
           <div className="panel">
             {devices.map((d) => (
               <BrowserRow key={d.id} name={d.name} meta={d.meta} online={d.online} lastSeen={d.lastSeen} current={d.current}
-                onRevoke={() => { removeDevice(d.id).then(() => toast({ title: 'Browser revoked', body: d.name })).catch((e: Error) => toast({ title: 'Could not revoke', body: e.message, tone: 'error' })); }} />
+                onRevoke={() => { removeDevice(d.id).then(() => toast({ title: 'Browser unpaired', body: d.name })).catch((e: Error) => toast({ title: 'Could not unpair', body: e.message, tone: 'error' })); }} />
             ))}
           </div>
         ) : <EmptyState icon="plug" title="No browsers paired" action={<Button variant="primary" onClick={() => setPairing(true)}>Pair new browser</Button>}>Pair a browser so the extension can send posts to this app.</EmptyState>}
@@ -46,7 +47,7 @@ export function Sources() {
             <StatusPill status={online ? 'ok' : 'offline'}>{online ? 'Running' : `Offline, retrying in ${retryIn}s`}</StatusPill>
           </div>
           <div className="rowflex"><span className="body-strong">Posts stored</span><span className="mono">{posts.length}</span></div>
-          <div className="rowflex"><span className="body-strong">Extension queue</span><span className="mono">0 waiting</span><span className="screen__sub body-sm">The extension keeps its own queue; the backend does not report it yet.</span></div>
+          <div className="rowflex"><span className="body-strong">Last post received</span><span className="mono">{posts.length ? `${relAgo(posts.reduce((m, p) => (p.seenAt > m ? p.seenAt : m), ''))} ago` : 'never'}</span><span className="screen__sub body-sm">Posts the extension could not send yet wait in its own queue.</span></div>
           {!online ? <Banner tone="error" title="Backend offline.">Posts collected in the meantime stay queued in the extension.</Banner> : null}
         </div>
       </section>

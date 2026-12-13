@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { PAIR_STEPS, PAIR_TOTAL, usePairingCode } from '../app/usePairingCode';
 import * as backend from '../data/backend';
 import { PROVIDERS } from '../data/fixtures';
 import { useStore } from '../data/store';
@@ -9,26 +10,14 @@ import { useTheme } from '../lib/theme';
 import { Banner, Button, ChipInput, PairingCode, ProviderCard, Stepper } from '../ui';
 
 const STEPS = ['Welcome', 'Install & pair', 'Pick interests', 'AI provider'];
-const PAIR_STEPS = ['Install the Oppwire extension in your browser.', 'Open the extension options and choose Pair.', 'Enter this code before it expires.'];
-const TOTAL = 300;
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { prefs, setPrefs, mode } = useStore();
   const { theme } = useTheme();
   const [step, setStep] = useState(0);
-  const [code, setCode] = useState('');
-  const [expires, setExpires] = useState(0);
-  const [now, setNow] = useState(Date.now());
   const [provider, setProvider] = useState<ProviderId>('off');
 
-  const generate = async () => {
-    try {
-      if (mode === 'live') { const r = await backend.createPairingCode(); setCode(r.code); setExpires(Date.parse(r.expires_at)); }
-      else { setCode(String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0')); setExpires(Date.now() + TOTAL * 1000); }
-    } catch { setCode(''); }
-  };
-  useEffect(() => { if (step === 1 && !code) void generate(); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const { code, secondsLeft, regenerate } = usePairingCode(step === 1);
 
   const finish = async () => {
     if (provider !== 'off' && mode === 'live') {
@@ -53,8 +42,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {step === 1 ? (
           <div className="stack">
             <h1 className="title-lg">Install the extension and pair it</h1>
-            <PairingCode code={code} secondsLeft={Math.max(0, Math.round((expires - now) / 1000))} totalSeconds={TOTAL} steps={PAIR_STEPS}
-              onCopy={() => void navigator.clipboard?.writeText(code)} onRegenerate={() => void generate()} />
+            <PairingCode code={code} secondsLeft={secondsLeft} totalSeconds={PAIR_TOTAL} steps={PAIR_STEPS}
+              onCopy={() => void navigator.clipboard?.writeText(code)} onRegenerate={() => void regenerate()} />
           </div>
         ) : null}
         {step === 2 ? (

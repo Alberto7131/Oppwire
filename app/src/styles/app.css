@@ -13,9 +13,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .sidebar { flex: none; width: var(--sidebar-width); display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-12); background: var(--bg); border-right: 1px solid var(--border); }
 .sidebar--collapsed { width: var(--sidebar-collapsed); padding: var(--space-8); align-items: center; }
-.sidebar__logo { display: flex; align-items: center; height: var(--control-height); padding: 0 var(--space-4); margin-bottom: var(--space-12); }
-.sidebar__logo img { display: block; height: var(--space-20); width: auto; }
-.sidebar--collapsed .sidebar__logo img { height: var(--space-24); }
+.sidebar__logo { display: flex; align-items: center; height: var(--space-40); padding: 0 var(--space-4); margin-bottom: var(--space-12); }
+.sidebar__logo img { display: block; height: var(--space-32); width: auto; }
+.sidebar--collapsed .sidebar__logo img { height: var(--space-32); }
 .sidebar__gap { flex: 1; }
 
 .main { position: relative; flex: 1; min-width: 0; display: flex; background: var(--surface); }
@@ -61,7 +61,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .onboarding { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-24); min-height: 100%; padding: var(--space-32); }
 .onboarding__card { width: calc(var(--space-64) * 9); max-width: 100%; display: flex; flex-direction: column; gap: var(--space-24); }
 .onboarding__hero { display: flex; flex-direction: column; gap: var(--space-12); }
-.onboarding__hero img { height: var(--space-24); width: auto; align-self: flex-start; }
+.onboarding__hero img { height: var(--space-40); width: auto; align-self: flex-start; }
 .onboarding__foot { display: flex; align-items: center; gap: var(--space-8); }
 .dev-panel { position: fixed; z-index: 70; left: 50%; transform: translateX(-50%); top: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-4); max-width: calc(var(--space-64) * 8); padding: var(--space-6); background: var(--surface-raised); border-radius: var(--radius-md); box-shadow: var(--shadow-popover); }
 .sink { height: 100%; overflow-y: auto; background: var(--surface); }

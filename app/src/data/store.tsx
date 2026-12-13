@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as backend from './backend';
 import { DEFAULT_PREFS, MOCK_BROWSERS, MOCK_POSTS, MOCK_RULES, MOCK_SOURCES } from './fixtures';
+import { relAgo } from '../lib/time';
 import type { BoostRule, PairedBrowser, Post, PostFlags, Preferences, SourceInfo } from './types';
 import { getSetting, setSetting } from '../lib/settings';
 
@@ -23,6 +24,7 @@ interface Store {
   refreshDevices: () => Promise<PairedBrowser[]>;
   removeDevice: (id: number | string) => Promise<void>;
   sources: SourceInfo[];
+  /** Hides a source's posts in this app. The extension has its own per-site switch. */
   setSourceEnabled: (s: SourceInfo['source'], on: boolean) => void;
   prefs: Preferences;
   setPrefs: (p: Preferences) => void;
@@ -44,6 +46,7 @@ export const useStore = (): Store => {
   return s;
 };
 
+const EMPTY_PREFS: Preferences = { keywords: [], topics: [], locations: [], roleTypes: [], blockedAuthors: [], blockedKeywords: [] };
 const POLL_MS = 15_000;
 const RETRY_S = 12;
 
@@ -57,9 +60,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [flags, setFlags] = useState<Record<string, PostFlags>>(() => getSetting('postFlags', {}));
   const [liveDevices, setLiveDevices] = useState<PairedBrowser[]>([]);
   const [mockDevices, setMockDevices] = useState<PairedBrowser[]>(MOCK_BROWSERS);
-  const [sources, setSources] = useState<SourceInfo[]>(MOCK_SOURCES);
-  const [prefs, setPrefsState] = useState<Preferences>(() => getSetting('prefs', DEFAULT_PREFS));
-  const [rules, setRulesState] = useState<BoostRule[]>(() => getSetting('rules', MOCK_RULES));
+  const [mockSources, setMockSources] = useState<SourceInfo[]>(MOCK_SOURCES);
+  const [hiddenSources, setHiddenSources] = useState<string[]>(() => getSetting('hiddenSources', []));
+  // Sample prefs and rules only in mock mode: live mode must start empty, or invented keywords would be pushed to the classifier.
+  const [prefs, setPrefsState] = useState<Preferences>(() => getSetting('prefs', mode === 'live' ? EMPTY_PREFS : DEFAULT_PREFS));
+  const [rules, setRulesState] = useState<BoostRule[]>(() => getSetting('rules', mode === 'live' ? [] : MOCK_RULES));
+  const prefsSaved = useRef(getSetting<Preferences | null>('prefs', null) !== null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [dev, setDev] = useState<DevState>('normal');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -87,6 +93,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const [p, d, llm] = await Promise.all([backend.fetchPosts(), backend.fetchDevices(), backend.getLlm()]);
           if (stop) return;
           setLivePosts(p); setLiveDevices(d); setAiError(llm.worker.last_error);
+          // First run on this device: adopt what the backend already knows instead of showing blanks.
+          if (!prefsSaved.current) { prefsSaved.current = true; setPrefsState((cur) => ({ ...cur, keywords: llm.settings.prefs.interests, blockedKeywords: llm.settings.prefs.avoid })); }
           setConnection('online'); setBackendError(null);
         } catch (e) { if (!stop) { setConnection('offline'); setBackendError(String((e as Error).message)); } }
         setPostsLoading(false);
@@ -104,14 +112,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setFlags((f) => { const next = { ...f, [id]: { ...f[id], ...patch } }; setSetting('postFlags', next); return next; });
   }, []);
   const setPrefs = useCallback((p: Preferences) => {
-    setPrefsState(p); setSetting('prefs', p);
+    setPrefsState(p); setSetting('prefs', p); prefsSaved.current = true;
     // The backend only knows interests and avoid today: keywords and blocked keywords map onto those.
     if (live && connection === 'online') {
       backend.getLlm().then((v) => backend.putLlm({ ...v.settings, prefs: { interests: p.keywords.slice(0, 20), avoid: p.blockedKeywords.slice(0, 20) } })).catch(() => {});
     }
   }, [live, connection]);
   const setRules = useCallback((r: BoostRule[]) => { setRulesState(r); setSetting('rules', r); }, []);
-  const setSourceEnabled = useCallback((s: SourceInfo['source'], on: boolean) => setSources((xs) => xs.map((x) => (x.source === s ? { ...x, enabled: on } : x))), []);
+  const setSourceEnabled = useCallback((s: SourceInfo['source'], on: boolean) => {
+    if (!live) { setMockSources((xs) => xs.map((x) => (x.source === s ? { ...x, enabled: on } : x))); return; }
+    setHiddenSources((h) => { const next = on ? h.filter((x) => x !== s) : [...h, s]; setSetting('hiddenSources', next); return next; });
+  }, [live]);
 
   const removeDevice = useCallback(async (id: number | string) => {
     if (live) { await backend.revokeDevice(id); await refreshDevices(); } else setMockDevices((d) => d.filter((x) => x.id !== id));
@@ -132,6 +143,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [dev, live, livePosts]);
 
   const devices = dev === 'not-paired' ? [] : live ? liveDevices : mockDevices;
+  const sources = useMemo<SourceInfo[]>(() => {
+    if (!live) return mockSources;
+    // Derived from stored posts. The backend does not track extractor health, so every source reads ok.
+    return MOCK_SOURCES.map(({ source }) => {
+      const mine = livePosts.filter((p) => p.source === source);
+      const latest = mine.reduce((m, p) => Math.max(m, Date.parse(p.seenAt)), 0);
+      return { source, enabled: !hiddenSources.includes(source), lastSynced: latest ? `${relAgo(new Date(latest).toISOString())} ago` : 'never', postsToday: mine.filter((p) => Date.now() - Date.parse(p.seenAt) < 86_400_000).length, health: 'ok' as const };
+    });
+  }, [live, mockSources, livePosts, hiddenSources]);
   const srcs = useMemo(() => (dev === 'extractor' ? sources.map((s) => (s.source === 'linkedin' ? { ...s, health: 'degraded' as const } : s.source === 'x' ? { ...s, health: 'broken' as const } : s)) : sources), [dev, sources]);
 
   const value: Store = {
