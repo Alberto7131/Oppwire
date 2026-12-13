@@ -17,7 +17,7 @@ from .deps import FailureLimiter
 from .llm.secrets_store import SecretStore
 from .llm.worker import Worker
 from .media.worker import MediaWorker
-from .routes import admin, ingest, llm_admin, pairing
+from .routes import admin, ingest, llm_admin, media_admin, pairing
 
 log = logging.getLogger("oppwire.http")
 
@@ -80,4 +80,5 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     app.include_router(ingest.router)
     app.include_router(admin.router)
     app.include_router(llm_admin.router)
+    app.include_router(media_admin.router)
     return app
