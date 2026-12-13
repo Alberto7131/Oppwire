@@ -67,6 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsState] = useState<Preferences>(() => getSetting('prefs', mode === 'live' ? EMPTY_PREFS : DEFAULT_PREFS));
   const [rules, setRulesState] = useState<BoostRule[]>(() => getSetting('rules', mode === 'live' ? [] : MOCK_RULES));
   const prefsSaved = useRef(getSetting<Preferences | null>('prefs', null) !== null);
+  const blockedSent = useRef(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [dev, setDev] = useState<DevState>('normal');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -97,6 +98,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // First run on this device: adopt what the backend already knows instead of showing blanks.
           if (!prefsSaved.current) { prefsSaved.current = true; setPrefsState((cur) => ({ ...cur, keywords: llm.settings.prefs.interests, blockedKeywords: llm.settings.prefs.avoid })); }
           setConnection('online'); setBackendError(null);
+          // Once per run, and only if this device has its own list, so a fresh install does not wipe the backend's.
+          const local = getSetting<Preferences | null>('prefs', null);
+          if (local && !blockedSent.current) backend.syncBlockedAuthors(local.blockedAuthors).then(() => { blockedSent.current = true; }).catch(() => {});
         } catch (e) { if (!stop) { setConnection('offline'); setBackendError(String((e as Error).message)); } }
         setPostsLoading(false);
       };
@@ -117,6 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Keywords, topics, locations and roles are all interests to the classifier; blocked keywords are what to avoid.
     if (live && connection === 'online') {
       backend.getLlm().then((v) => backend.putLlm({ ...v.settings, prefs: { interests: interestsFrom(p), avoid: p.blockedKeywords.slice(0, 20) } })).catch(() => {});
+      backend.syncBlockedAuthors(p.blockedAuthors).catch(() => { blockedSent.current = false; });
     }
   }, [live, connection]);
   const setRules = useCallback((r: BoostRule[]) => { setRulesState(r); setSetting('rules', r); }, []);

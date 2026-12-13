@@ -74,7 +74,7 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
 export interface MediaItem { kind: 'image' | 'video'; src?: string; alt: string; duration?: string; }
 export interface MediaStripProps { items: MediaItem[]; more?: number; }
 export interface WhyRankedProps { priority: 1 | 2 | 3 | 4 | 5; matched?: string[]; boosts?: string[]; classifier?: string; model?: string; confidence?: number; onReclassify?: () => void; }
-export interface DetailPost extends Omit<PostCardProps, 'state' | 'compact' | 'tags' | 'isNew'> { original?: string; date?: string; media?: MediaItem[]; moreMedia?: number; notes?: string; why?: Omit<WhyRankedProps, 'priority' | 'onReclassify'>; }
+export interface DetailPost extends Omit<PostCardProps, 'state' | 'compact' | 'tags' | 'isNew'> { original?: string; mediaText?: string; mediaFailed?: boolean; date?: string; media?: MediaItem[]; moreMedia?: number; notes?: string; why?: Omit<WhyRankedProps, 'priority' | 'onReclassify'>; }
 export interface DetailPanelProps { post: DetailPost; defaultTab?: 'summary' | 'original' | 'why' | 'notes'; overlay?: boolean; onClose?: () => void; onOpen?: () => void; onSave?: () => void; onDone?: () => void; onDismiss?: () => void; onReclassify?: () => void; }
 export interface DialogProps { title: string; description?: string; children?: ReactNode; footer?: ReactNode; size?: 'md' | 'sm'; onClose?: () => void; contained?: boolean; }
 export interface SkeletonProps { kind?: 'card' | 'row'; count?: number; label?: string; }

@@ -19,6 +19,8 @@ export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, on
     body = (
       <div className="ow-detail__original">
         {(post.original ?? '').split('\n').map((l, i) => <p key={i}>{l}</p>)}
+        {post.mediaText ? <><h3 className="overline">From image</h3>{post.mediaText.split('\n').map((l, i) => <p key={i}>{l}</p>)}</> : null}
+        {post.mediaFailed ? <p>Couldn't read the image.</p> : null}
         {post.media ? <MediaStrip items={post.media} more={post.moreMedia} /> : null}
       </div>
     );
