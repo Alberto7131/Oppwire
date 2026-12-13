@@ -18,7 +18,7 @@ _RX = {
 _NOISE = r"\b(giveaway|follow (me|for)|like and subscribe|dm me|use code|% off|promo|sponsored|swipe up|click here)\b"
 _URGENT = r"\b(deadline|apply by|closes|closing|last day|limited (seats|spots)|ends (today|tomorrow)|today only|expires)\b"
 _ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")  # shortcut: only ISO dates; natural-language dates are left to the LLM
-_BASE = {"opportunity": 3, "event": 3, "news": 2, "concept": 2, "noise": 1}
+BASE_PRIORITY = {"opportunity": 3, "event": 3, "news": 2, "concept": 2, "noise": 1}
 
 
 def classify_builtin(post: PostView, prefs: UserPrefs) -> ClassificationOut:
@@ -38,7 +38,7 @@ def classify_builtin(post: PostView, prefs: UserPrefs) -> ClassificationOut:
         priority = 1
     else:
         confidence = min(0.9, 0.4 + 0.15 * n)
-        priority = _BASE[category]
+        priority = BASE_PRIORITY[category]
         if re.search(_URGENT, text):
             priority += 1
         if any(i.lower() in text for i in prefs.interests if i.strip()):

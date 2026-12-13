@@ -4,12 +4,14 @@ import base64
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from ..db import utcnow
 from ..deps import get_db, require_admin
-from ..models import Classification, PairedExtension, Post
-from ..schemas import ExtensionOut, PostOut, PostPage
+from ..llm.builtin import BASE_PRIORITY
+from ..models import Classification, Feedback, PairedExtension, Post
+from ..schemas import ExtensionOut, FeedbackIn, PostOut, PostPage
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
@@ -55,6 +57,35 @@ def _cls_dict(c: Classification | None) -> dict | None:
     }
 
 
+def effective(classification: dict | None, corrected: str | None, taste: int) -> dict | None:
+    """What the user sees: their correction, then the learned shift. Applied on read so no classifier can overwrite it."""
+    if classification is None:
+        return None
+    category, priority = classification["category"], classification["priority"]
+    if corrected and corrected != category:
+        category = corrected
+        priority = 1 if corrected == "noise" else max(priority, BASE_PRIORITY[corrected])
+    shifted = priority if category == "noise" else max(1, min(5, priority + taste))
+    return classification | {"category": category, "priority": shifted, "corrected": corrected is not None, "taste": shifted - priority}
+
+
+@router.put("/posts/{post_id}/feedback", status_code=204)
+def put_feedback(post_id: str, body: FeedbackIn, db: Session = Depends(get_db)):
+    if db.get(Post, post_id) is None:
+        raise HTTPException(404, "post not found")
+    row = db.get(Feedback, post_id)
+    if row is None:
+        row = Feedback(post_id=post_id)
+        db.add(row)
+    for name in body.model_fields_set:
+        value = getattr(body, name)
+        if value is not None or name == "category":
+            setattr(row, name, value)
+    row.updated_at = utcnow()
+    db.commit()
+    return Response(status_code=204)
+
+
 @router.get("/posts", response_model=PostPage)
 def list_posts(
     source: str | None = None,
@@ -66,16 +97,17 @@ def list_posts(
     db: Session = Depends(get_db),
 ):
     stmt = (
-        select(Post, Classification)
+        select(Post, Classification, Feedback.category)
         .outerjoin(Classification, and_(Classification.post_id == Post.id, Classification.is_current.is_(True)))
+        .outerjoin(Feedback, Feedback.post_id == Post.id)
         .order_by(Post.ingested_at.desc(), Post.id.desc())
         .limit(limit + 1)
     )
     if source:
         stmt = stmt.where(Post.source == source)
     if category:
-        stmt = stmt.where(Classification.category == category)
-    if min_priority:
+        stmt = stmt.where(func.coalesce(Feedback.category, Classification.category) == category)
+    if min_priority:  # shortcut: filters the stored value, not the corrected or shifted one; the app does not use it
         stmt = stmt.where(Classification.priority >= min_priority)
     if q:
         pat = _like(q)
@@ -85,5 +117,6 @@ def list_posts(
         stmt = stmt.where(or_(Post.ingested_at < ts, and_(Post.ingested_at == ts, Post.id < pid)))
     rows = db.execute(stmt).all()
     page, more = rows[:limit], len(rows) > limit
-    items = [PostOut.model_validate(p, from_attributes=True).model_copy(update={"classification": _cls_dict(c)}) for p, c in page]
+    items = [PostOut.model_validate(p, from_attributes=True).model_copy(update={"classification": effective(_cls_dict(c), fixed, p.taste)})
+             for p, c, fixed in page]
     return PostPage(items=items, next_cursor=_enc(page[-1][0].ingested_at, page[-1][0].id) if more else None)

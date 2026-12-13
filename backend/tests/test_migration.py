@@ -86,3 +86,28 @@ def test_0004_adds_video_columns_and_downgrades(tmp_path):
     assert {"video_text", "video_source", "video_status", "video_error", "video_attempts"} <= columns
     run("0003", command.downgrade)
     assert "video_text" not in {col["name"] for col in sa.inspect(engine).get_columns("posts")}
+
+
+def test_0005_adds_feedback_and_downgrades(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "oppwire" / "migrations"))
+
+    def run(rev, step=command.upgrade):
+        with engine.begin() as c:
+            cfg.attributes["connection"] = c
+            step(cfg, rev)
+
+    run("head")
+    assert {"feedback", "embeddings"} <= set(sa.inspect(engine).get_table_names())
+    assert "taste" in {col["name"] for col in sa.inspect(engine).get_columns("posts")}
+    with engine.begin() as c:
+        c.execute(sa.text("INSERT INTO posts (id, source, native_id, author, text, media, seen_at, extractor_version, ingested_at) "
+                          "VALUES ('p1', 'x', '1', 'a', 'hello', '[]', '2026-01-01', '1', '2026-01-01')"))
+        c.execute(sa.text("INSERT INTO classifications (post_id, provider, summary, category, priority, tags, confidence, created_at, is_current) "
+                          "VALUES ('p1', 'builtin', 's', 'news', 2, '[]', 0.5, '2026-01-01', 1)"))
+    run("0004", command.downgrade)
+    assert not {"feedback", "embeddings"} & set(sa.inspect(engine).get_table_names())
+    assert "taste" not in {col["name"] for col in sa.inspect(engine).get_columns("posts")}
+    with engine.connect() as c:
+        assert c.execute(sa.text("SELECT count(*) FROM classifications")).scalar() == 1

@@ -4,7 +4,7 @@ import hashlib
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Source = Literal["instagram", "linkedin", "x", "youtube"]
 Category = Literal["opportunity", "event", "concept", "news", "noise"]
@@ -99,6 +99,21 @@ class ClassificationOut(BaseModel):
     deadline: datetime | None = Field(None, description="ISO 8601 deadline mentioned in the post, else null")
     tags: list[str] = Field(default_factory=list, max_length=8)
     confidence: float = Field(ge=0, le=1)
+
+
+class FeedbackIn(BaseModel):
+    """Only the fields sent are changed. A null category removes the correction."""
+
+    category: Category | None = None
+    saved: bool | None = None
+    done: bool | None = None
+    dismissed: bool | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if not self.model_fields_set:
+            raise ValueError("send at least one of category, saved, done, dismissed")
+        return self
 
 
 class PostOut(BaseModel):

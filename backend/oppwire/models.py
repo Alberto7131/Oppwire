@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .db import UTCDateTime, utcnow
@@ -30,6 +30,7 @@ class Post(Base):
     video_status: Mapped[str | None] = mapped_column(String(16))  # None (unread) | done | failed | skipped
     video_error: Mapped[str | None] = mapped_column(Text)
     video_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    taste: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # learned priority shift: -1, 0 or 1
     url: Mapped[str | None] = mapped_column(String(2048))
     posted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -78,6 +79,25 @@ class Classification(Base):
     error: Mapped[str | None] = mapped_column(Text)
     is_current: Mapped[bool] = mapped_column(Boolean, default=False)
     __table_args__ = (Index("ix_class_current", "post_id", "is_current"),)
+
+
+class Feedback(Base):
+    """What the user said about a post. A category here beats every classifier."""
+
+    __tablename__ = "feedback"
+    post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
+    category: Mapped[str | None] = mapped_column(String(16))
+    saved: Mapped[bool] = mapped_column(Boolean, default=False)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    dismissed: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Embedding(Base):
+    __tablename__ = "embeddings"
+    post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
+    model: Mapped[str] = mapped_column(String(128))
+    vector: Mapped[bytes] = mapped_column(LargeBinary)  # float32
 
 
 class Setting(Base):
