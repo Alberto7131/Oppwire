@@ -15,7 +15,7 @@ _RX = {
     "concept": r"\b(how to|deep dive|explained|tutorial|lessons?|a thread|new paper|research shows|introducing|technique|mental model|guide to)\b",
     "news": r"\b(announced?|announces|launch(es|ed)?|releases?d?|raises?|raised|acquires?|acquired|breaking|series [a-d]|now available|shipped)\b",
 }
-_NOISE = r"\b(giveaway|follow (me|for)|like and subscribe|dm me|link in bio|use code|% off|promo|sponsored|swipe up|click here)\b"
+_NOISE = r"\b(giveaway|follow (me|for)|like and subscribe|dm me|use code|% off|promo|sponsored|swipe up|click here)\b"
 _URGENT = r"\b(deadline|apply by|closes|closing|last day|limited (seats|spots)|ends (today|tomorrow)|today only|expires)\b"
 _ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")  # shortcut: only ISO dates; natural-language dates are left to the LLM
 _BASE = {"opportunity": 3, "event": 3, "news": 2, "concept": 2, "noise": 1}

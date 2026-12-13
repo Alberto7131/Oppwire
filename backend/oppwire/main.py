@@ -16,6 +16,7 @@ from .db import make_engine, make_session_factory, run_migrations
 from .deps import FailureLimiter
 from .llm.secrets_store import SecretStore
 from .llm.worker import Worker
+from .media.worker import MediaWorker
 from .routes import admin, ingest, llm_admin, pairing
 
 log = logging.getLogger("oppwire.http")
@@ -29,14 +30,16 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     secrets = secrets or SecretStore()
     session_factory = make_session_factory(engine)
     worker = Worker(session_factory, secrets)
+    media_worker = MediaWorker(session_factory, secrets)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        task = asyncio.create_task(worker.run_forever()) if config.run_worker else None
+        loops = (worker, media_worker) if config.run_worker else ()
+        tasks = [asyncio.create_task(w.run_forever()) for w in loops]
         try:
             yield
         finally:
-            if task:
+            for task in tasks:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
@@ -48,6 +51,7 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     app.state.session_factory = session_factory
     app.state.secrets = secrets
     app.state.worker = worker
+    app.state.media_worker = media_worker
     app.state.pair_limiter = FailureLimiter(limit=5, window=60)
 
     # Added last = outermost: host check runs before anything else (DNS-rebinding guard).

@@ -44,7 +44,9 @@ def save_settings(db: Session, s: LLMSettings) -> None:
 
 
 def _view(p: Post) -> PostView:
-    return PostView(id=p.id, source=p.source, author=p.author, text=p.text, posted_at=p.posted_at)
+    # The caption is cut so that a long one cannot push the image text past what providers are sent.
+    text = f"{p.text[:2000]}\n[From image]\n{p.media_text}" if p.media_text else p.text
+    return PostView(id=p.id, source=p.source, author=p.author, text=text, posted_at=p.posted_at)
 
 
 def write_classification(db: Session, post_id: str, c: ClassificationOut, provider: str, model: str | None) -> None:
@@ -126,6 +128,11 @@ class Worker:
                 return fn(db, *args)
         return asyncio.to_thread(run)
 
+    @staticmethod
+    def _unchanged(db: Session, batch: list[PostView]) -> list[PostView]:
+        """Drops posts that gained image text or new content while the provider was thinking; they are sent again."""
+        return [v for v in batch if (p := db.get(Post, v.id)) is not None and _view(p).text == v.text]
+
     async def run_once(self) -> dict:
         stats = {"builtin": 0, "batch": 0, "classified": 0, "errors": 0, "skipped": None}
         self.last_run_at = utcnow()
@@ -169,7 +176,7 @@ class Worker:
         got = {r.id: r for r in results}
 
         def save(db):
-            for v in batch:
+            for v in self._unchanged(db, batch):
                 if v.id in got:
                     write_classification(db, v.id, got[v.id], s.provider, model)
                 else:
@@ -177,7 +184,7 @@ class Worker:
             db.commit()
 
         await self._db(save)
-        stats["classified"], stats["errors"] = len(got), len(batch) - len(got)
+        stats["classified"], stats["errors"] = len(got), len(batch) - len(got)  # what the provider returned
         self.classified_total += len(got)
         log.info("llm batch", extra={"event": "llm_batch", "provider": s.provider, "model": model, "count": len(got)})
         return stats
@@ -186,7 +193,7 @@ class Worker:
         self.last_error = message
 
         def save(db):
-            for v in batch:
+            for v in self._unchanged(db, batch):
                 write_error(db, v.id, s.provider, model, message)
             db.commit()
 
