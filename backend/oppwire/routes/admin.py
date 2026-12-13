@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -84,6 +84,16 @@ def put_feedback(post_id: str, body: FeedbackIn, db: Session = Depends(get_db)):
     row.updated_at = utcnow()
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/learning")
+def learning(request: Request, db: Session = Depends(get_db)):
+    def count(*where):
+        return db.scalar(select(func.count()).select_from(Feedback).where(*where))
+
+    kept = or_(Feedback.saved, Feedback.done)
+    return {"model": request.app.state.learner.state, "corrections": count(Feedback.category.is_not(None)),
+            "kept": count(kept), "dismissed": count(Feedback.dismissed, ~kept)}
 
 
 @router.get("/posts", response_model=PostPage)

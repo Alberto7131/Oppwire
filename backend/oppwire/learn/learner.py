@@ -1,0 +1,165 @@
+"""Refines the keyword classification with the local model, and learns from the user's feedback.
+
+Called from the classification worker, so it never runs beside itself. Does nothing until the model is loaded.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+
+import numpy as np
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.orm import Session
+
+from ..llm.base import PROMPT_PATH, UserPrefs
+from ..llm.builtin import classify_builtin
+from ..llm.worker import _view
+from ..models import Classification, Embedding, Feedback, Post
+from .embedder import load_embedder
+from .model import LogReg, fit
+
+log = logging.getLogger("oppwire.learn")
+SEED_PATH = PROMPT_PATH.parent / "seed_posts.jsonl"
+CHUNK = 128
+MAX_LABELLED = 5000
+MIN_EACH = 5  # kept and dismissed posts needed before ordering learns anything
+CORRECTION_WEIGHT = 5.0
+
+
+def _matrix(blobs: list[bytes]) -> np.ndarray:
+    return np.frombuffer(b"".join(blobs), dtype=np.float32).reshape(len(blobs), -1)
+
+
+class Learner:
+    def __init__(self, load=load_embedder, seeds: Path = SEED_PATH):
+        self._load, self.seeds_path = load, seeds
+        self.embedder = None
+        self.state = "downloading"
+        self.category_head: LogReg | None = None
+        self.taste_head: LogReg | None = None
+        self.stamp = None
+        self._seeds: tuple[list[str], np.ndarray] | None = None
+
+    def load(self) -> None:
+        try:
+            self.embedder = self._load()
+            self.state = "ready"
+        except Exception as e:  # keyword rules carry on; tried again at the next start
+            self.state = "unavailable"
+            log.warning("model not loaded", extra={"event": "learner_unavailable", "error": type(e).__name__})
+
+    def step(self, db: Session, prefs: UserPrefs) -> dict:
+        stats = {"embedded": 0, "retrained": False, "rescored": 0}
+        if self.embedder is None:
+            return stats
+        new = self._embed(db)
+        stats["embedded"] = len(new)
+        stamp = self._stamp(db)
+        retrain = stamp != self.stamp or self.category_head is None
+        if retrain:
+            self._train(db)
+        only = None if retrain else new  # None means every post
+        self._set_taste(db, only)
+        stats["rescored"] = self._rescore(db, prefs, only)
+        db.commit()
+        self.stamp, stats["retrained"] = stamp, retrain
+        return stats
+
+    def _embed(self, db: Session) -> list[str]:
+        name = self.embedder.name
+        posts = db.scalars(
+            select(Post).outerjoin(Embedding, and_(Embedding.post_id == Post.id, Embedding.model == name))
+            .where(Embedding.post_id.is_(None)).order_by(Post.ingested_at.desc()).limit(CHUNK)).all()
+        if not posts:
+            return []
+        texts = {p.id: _view(p).text for p in posts}
+        db.rollback()  # end the read, so a change committed while the model runs is seen below
+        vectors = self.embedder.embed(list(texts.values()))
+        done = []
+        for (post_id, text), vector in zip(texts.items(), vectors):
+            post = db.get(Post, post_id)
+            if post is not None and _view(post).text == text:  # otherwise it is embedded again next time
+                db.merge(Embedding(post_id=post_id, model=name, vector=vector.astype(np.float32).tobytes()))
+                done.append(post_id)
+        db.commit()
+        return done
+
+    def _stamp(self, db: Session) -> tuple:
+        """Changes whenever the training labels do: new feedback, a new provider answer, or a labelled post embedded."""
+        mine = Embedding.model == self.embedder.name
+        said = db.execute(select(func.count(), func.max(Feedback.updated_at))
+                          .join(Embedding, and_(Embedding.post_id == Feedback.post_id, mine))).one()
+        judged = db.execute(select(func.count(), func.max(Classification.id))
+                            .join(Embedding, and_(Embedding.post_id == Classification.post_id, mine))
+                            .where(Classification.provider != "builtin", Classification.error.is_(None))).one()
+        return (*said, *judged)
+
+    def _train(self, db: Session) -> None:
+        mine = Embedding.model == self.embedder.name
+        if self._seeds is None:
+            rows = [json.loads(line) for line in self.seeds_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self._seeds = ([r["category"] for r in rows], self.embedder.embed([r["text"] for r in rows]))
+        labels: dict[str, tuple[str, float, bytes]] = {}
+        judged = db.execute(
+            select(Classification.post_id, Classification.category, Embedding.vector)
+            .join(Embedding, and_(Embedding.post_id == Classification.post_id, mine))
+            .where(Classification.provider != "builtin", Classification.error.is_(None)).order_by(Classification.id))
+        for post_id, category, vector in judged:  # later answers replace earlier ones
+            labels[post_id] = (category, 1.0, vector)
+        labels = dict(list(labels.items())[-MAX_LABELLED:])
+        corrected = db.execute(
+            select(Feedback.post_id, Feedback.category, Embedding.vector)
+            .join(Embedding, and_(Embedding.post_id == Feedback.post_id, mine)).where(Feedback.category.is_not(None)))
+        for post_id, category, vector in corrected:
+            labels[post_id] = (category, CORRECTION_WEIGHT, vector)
+
+        categories, vectors = self._seeds
+        y = categories + [c for c, _, _ in labels.values()]
+        weight = np.array([1.0] * len(categories) + [w for _, w, _ in labels.values()])
+        X = np.vstack([vectors, _matrix([v for _, _, v in labels.values()])]) if labels else vectors
+        self.category_head = fit(X, y, weight)
+
+        said = db.execute(select(Feedback.saved, Feedback.done, Feedback.dismissed, Embedding.vector)
+                          .join(Embedding, and_(Embedding.post_id == Feedback.post_id, mine))).all()
+        rated = [("keep" if saved or done else "drop", vector) for saved, done, dismissed, vector in said
+                 if saved or done or dismissed]
+        kept = sum(label == "keep" for label, _ in rated)
+        self.taste_head = (fit(_matrix([v for _, v in rated]), [label for label, _ in rated], np.ones(len(rated)))
+                           if min(kept, len(rated) - kept) >= MIN_EACH else None)
+
+    def _set_taste(self, db: Session, only: list[str] | None) -> None:
+        if only is not None and not only:
+            return
+        stmt = (select(Post.id, Post.taste, Embedding.vector)
+                .join(Embedding, and_(Embedding.post_id == Post.id, Embedding.model == self.embedder.name)))
+        if only is not None:
+            stmt = stmt.where(Post.id.in_(only))
+        rows = db.execute(stmt).all()
+        if not rows:
+            return
+        shift = np.zeros(len(rows), dtype=int)
+        if self.taste_head is not None:
+            keep = self.taste_head.proba(_matrix([v for _, _, v in rows]))[:, self.taste_head.classes.index("keep")]
+            shift = np.where(keep >= 0.7, 1, np.where(keep <= 0.3, -1, 0))
+        if changed := [{"id": post_id, "taste": int(s)} for (post_id, old, _), s in zip(rows, shift) if old != s]:
+            db.execute(update(Post), changed)
+
+    def _rescore(self, db: Session, prefs: UserPrefs, only: list[str] | None) -> int:
+        """Rewrites current built-in results in place. A provider's result is not current-and-builtin, so it is left alone."""
+        stmt = (select(Post, Classification, Embedding.vector)
+                .join(Classification, and_(Classification.post_id == Post.id, Classification.is_current.is_(True)))
+                .join(Embedding, and_(Embedding.post_id == Post.id, Embedding.model == self.embedder.name))
+                .where(Classification.provider == "builtin"))
+        if only is not None:
+            stmt = stmt.where(or_(Classification.model.is_(None), Post.id.in_(only)))
+        rows = db.execute(stmt).all()
+        if not rows:
+            return 0
+        probabilities = self.category_head.proba(_matrix([v for _, _, v in rows]))
+        for (post, current, _), row in zip(rows, probabilities):
+            best = int(row.argmax())
+            out = classify_builtin(_view(post), prefs, learned=(self.category_head.classes[best], round(float(row[best]), 2)))
+            current.category, current.priority, current.confidence = out.category, out.priority, out.confidence
+            current.model = self.embedder.name
+        return len(rows)

@@ -231,3 +231,15 @@ def test_reclassify_single_post(client, dev, admin):
     assert client.post(f"/admin/posts/{ids[0]}/reclassify", headers=admin).json() == {"reset": 1}
     assert client.post("/admin/posts/nope/reclassify", headers=admin).status_code == 404
     assert client.post(f"/admin/posts/{ids[0]}/reclassify", headers=dev).status_code == 401
+
+
+async def test_a_broken_learner_does_not_stop_the_provider(ctx):
+    class Broken:
+        def step(self, db, prefs):
+            raise RuntimeError("boom")
+
+    ctx.worker.learner = Broken()
+    ctx.ingest(HIRING)
+    ctx.configure()
+    await ctx.worker.run_once()
+    assert ctx.provider.batches

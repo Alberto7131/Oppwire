@@ -21,23 +21,32 @@ _ISO_DATE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")  # shortcut: only ISO dates; 
 BASE_PRIORITY = {"opportunity": 3, "event": 3, "news": 2, "concept": 2, "noise": 1}
 
 
-def classify_builtin(post: PostView, prefs: UserPrefs) -> ClassificationOut:
+def classify_builtin(post: PostView, prefs: UserPrefs, learned: tuple[str, float] | None = None) -> ClassificationOut:
+    """`learned` is (category, probability) from the local model. Promos, avoided words and near-empty posts stay noise."""
     text = post.text.lower()
     hits = {c: len(re.findall(rx, text)) for c, rx in _RX.items()}
     noisy = bool(re.search(_NOISE, text))
     avoided = any(a.lower() in text for a in prefs.avoid if a.strip())
 
     best = max(hits, key=hits.get)
-    if len(text.strip()) < 15 or noisy or avoided or hits[best] == 0:
-        category, n = "noise", hits[best]
+    hard = len(text.strip()) < 15 or noisy or avoided
+    if hard:
+        category = "noise"
+    elif learned:
+        category = learned[0]
     else:
-        category, n = best, hits[best]
+        category = best if hits[best] else "noise"
+
+    if learned and not hard:
+        confidence = learned[1]
+    elif category == "noise":
+        confidence = 0.8 if (noisy or avoided) else (0.5 if len(text.strip()) < 15 else 0.3)  # no signal = unsure, let the LLM look
+    else:
+        confidence = min(0.9, 0.4 + 0.15 * hits[best])
 
     if category == "noise":
-        confidence = 0.8 if (noisy or avoided) else (0.5 if len(text.strip()) < 15 else 0.3)  # no signal = unsure, let the LLM look
         priority = 1
     else:
-        confidence = min(0.9, 0.4 + 0.15 * n)
         priority = BASE_PRIORITY[category]
         if re.search(_URGENT, text):
             priority += 1

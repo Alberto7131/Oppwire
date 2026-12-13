@@ -5,14 +5,14 @@ import logging
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
 from ..deps import get_db, require_extension
 from ..llm.worker import reclassify
-from ..models import PairedExtension, Post
+from ..models import Embedding, PairedExtension, Post
 from ..schemas import IngestRequest, IngestResponse, PostIn
 
 log = logging.getLogger("oppwire.ingest")
@@ -53,6 +53,8 @@ def _upsert(db: Session, posts: list[PostIn]) -> tuple[int, int, list[str]]:
         if row is None:
             row = Post(id=pid, source=p.source, native_id=p.native_id, seen_at=p.seen_at or now, ingested_at=now)
             db.add(row)
+        elif row.text != p.text:  # its vector describes the old caption
+            db.execute(delete(Embedding).where(Embedding.post_id == pid))
         if _apply(row, p):
             stale.append(pid)
     return len(unique) - len(existing), len(posts) - len(unique) + len(existing), stale

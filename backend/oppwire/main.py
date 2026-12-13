@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from . import __version__
 from .config import Config
 from .db import make_engine, make_session_factory, run_migrations
 from .deps import FailureLimiter
+from .learn.learner import Learner
 from .llm.secrets_store import SecretStore
 from .llm.worker import Worker
 from .media.video_worker import VideoWorker
@@ -30,13 +32,16 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
 
     secrets = secrets or SecretStore()
     session_factory = make_session_factory(engine)
-    worker = Worker(session_factory, secrets)
+    learner = Learner()
+    worker = Worker(session_factory, secrets, learner=learner)
     media_worker = MediaWorker(session_factory, secrets)
     video_worker = VideoWorker(session_factory)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         loops = (worker, media_worker, video_worker) if config.run_worker else ()
+        if config.run_worker:  # a daemon thread: a first-run download must not hold up startup or shutdown
+            threading.Thread(target=learner.load, daemon=True).start()
         tasks = [asyncio.create_task(w.run_forever()) for w in loops]
         try:
             yield
@@ -53,6 +58,7 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     app.state.session_factory = session_factory
     app.state.secrets = secrets
     app.state.worker = worker
+    app.state.learner = learner
     app.state.media_worker = media_worker
     app.state.video_worker = video_worker
     app.state.pair_limiter = FailureLimiter(limit=5, window=60)

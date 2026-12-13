@@ -11,11 +11,11 @@ import time
 from collections import deque
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from ..db import utcnow
-from ..models import Classification, Post, Setting
+from ..models import Classification, Embedding, Post, Setting
 from ..schemas import ClassificationOut
 from .base import MAX_POST_CHARS, NotAuthenticated, NotConfigured, PostView, ProviderError, RateLimited, UserPrefs
 from .builtin import classify_builtin
@@ -104,6 +104,7 @@ def reclassify(db: Session, since: datetime | None, post_id: str | None = None) 
     if post_id:
         stmt = stmt.where(Post.id == post_id)
     posts = db.scalars(stmt).all()
+    db.execute(delete(Embedding).where(Embedding.post_id.in_(stmt.with_only_columns(Post.id))))  # the text may have changed
     for p in posts:
         write_classification(db, p.id, classify_builtin(_view(p), prefs), "builtin", None)
     db.commit()
@@ -111,8 +112,9 @@ def reclassify(db: Session, since: datetime | None, post_id: str | None = None) 
 
 
 class Worker:
-    def __init__(self, session_factory, secrets: SecretStore, clock=time.monotonic, build=build_provider):
+    def __init__(self, session_factory, secrets: SecretStore, clock=time.monotonic, build=build_provider, learner=None):
         self.sf, self.secrets, self.clock, self.build = session_factory, secrets, clock, build
+        self.learner = learner
         self.calls: deque[float] = deque()
         self.paused_until = 0.0
         self.rl_streak = 0
@@ -148,6 +150,11 @@ class Worker:
         self.last_run_at = utcnow()
         s = await self._db(load_settings)
         stats["builtin"] = await self._db(builtin_pass, s.prefs)
+        if self.learner:  # before the gate, so the provider is chosen on the model's confidence
+            try:
+                await self._db(self.learner.step, s.prefs)
+            except Exception as e:
+                log.error("learner failed", extra={"event": "learner_error", "error": type(e).__name__})
         if s.provider == "off":
             return stats
         if self.clock() < self.paused_until:
