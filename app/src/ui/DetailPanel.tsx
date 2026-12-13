@@ -12,7 +12,7 @@ import { Tooltip } from './Tooltip';
 import { WhyRanked } from './WhyRanked';
 import type { DetailPanelProps } from './types';
 
-export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, onOpen, onSave, onDone, onDismiss, onReclassify }: DetailPanelProps) {
+export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, onOpen, onSave, onDone, onDismiss, onReclassify, onCorrect }: DetailPanelProps) {
   const [tab, setTab] = useState<string>(defaultTab);
   let body;
   if (tab === 'original') {
@@ -27,7 +27,7 @@ export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, on
       </div>
     );
   } else if (tab === 'why') {
-    body = <WhyRanked onReclassify={onReclassify ?? (() => {})} {...(post.why ?? {})} priority={post.priority} />;
+    body = <WhyRanked onReclassify={onReclassify ?? (() => {})} {...(post.why ?? {})} priority={post.priority} category={post.category} onCorrect={onCorrect} />;
   } else if (tab === 'notes') {
     body = <Textarea label="Notes" placeholder="Only you see these. Saved as you type." defaultValue={post.notes} rows={5} />;
   } else {

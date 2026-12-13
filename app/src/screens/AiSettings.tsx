@@ -3,7 +3,7 @@ import * as backend from '../data/backend';
 import { PROVIDERS } from '../data/fixtures';
 import { useStore } from '../data/store';
 import { MediaSettings } from './MediaSettings';
-import type { LlmSettings, LlmTestResult, LlmView, ProviderId } from '../data/types';
+import type { LearningView, LlmSettings, LlmTestResult, LlmView, ProviderId } from '../data/types';
 import { Banner, Button, ProviderCard, Slider, StatusPill, TextField } from '../ui';
 
 const MOCK: LlmView = {
@@ -17,6 +17,13 @@ const MOCK_TESTS: LlmTestResult[] = [
   { health: { provider: 'x', ok: false, message: 'Not logged in' }, test: { ran: false } },
   { health: { provider: 'x', ok: false, message: 'Model not found' }, test: { ran: false } },
 ];
+
+const MOCK_LEARNING: LearningView = { model: 'ready', corrections: 0, kept: 0, dismissed: 0 };
+const MODEL_STATE: Record<LearningView['model'], string> = {
+  ready: 'The local model is ready.',
+  downloading: 'Downloading the local model (about 120 MB). Keyword rules are used until then.',
+  unavailable: 'The local model could not be loaded. Keyword rules are used, and it is tried again at the next start.',
+};
 
 type Outcome = { tone: 'ok' | 'warn' | 'error'; title: string; body: string };
 
@@ -38,10 +45,12 @@ export function AiSettings() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Outcome | null>(null);
   const mockTest = useRef(0);
+  const [learning, setLearning] = useState<LearningView | null>(mode === 'live' ? null : MOCK_LEARNING);
 
   useEffect(() => {
     if (mode !== 'live') return;
     backend.getLlm().then((v) => { setView(v); setDraft(v.settings); }).catch((e: Error) => setError(e.message));
+    backend.getLearning().then(setLearning).catch(() => {}); // the section is left out
   }, [mode]);
 
   if (error) return <div className="screen"><Banner tone="error" title="Could not load AI settings.">{error}</Banner></div>;
@@ -98,6 +107,16 @@ export function AiSettings() {
   return (
     <div className="screen">
       <div className="screen__head"><h1 className="title-lg">AI Settings</h1><span className="screen__sub body-sm">Optional. Without a provider, posts use the in-house classifier.</span></div>
+
+      {learning ? (
+        <section className="section" aria-label="In-house classifier">
+          <h2 className="overline">In-house classifier</h2>
+          <div className="panel panel--pad stack stack--md">
+            <p className="body-sm">{`Learned from ${learning.corrections} ${learning.corrections === 1 ? 'correction' : 'corrections'}, ${learning.kept} kept and ${learning.dismissed} dismissed. Ordering starts learning after 5 kept and 5 dismissed.`}</p>
+            <p className="body-sm screen__sub">{MODEL_STATE[learning.model]}</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="section" aria-label="Provider">
         <h2 className="overline">Provider</h2>

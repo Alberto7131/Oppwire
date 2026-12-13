@@ -118,6 +118,7 @@ export function Shell() {
             <div className={`detail-slot${wide ? '' : ' detail-slot--overlay'}`}>
               <DetailPanel key={selected.id} post={detailPost(selected, store.flags[selected.id])} overlay={!wide} onClose={sel.closeDetail}
                 onOpen={() => void openOriginal(selected.url)} onSave={() => act.save(selected)} onDone={() => act.done(selected)} onDismiss={() => act.dismiss(selected)}
+                onCorrect={(category) => { store.correct(selected.id, category); store.toast({ title: 'Category updated', tone: 'ok' }); }}
                 onReclassify={() => { (store.mode === 'live' ? backend.reclassifyPost(selected.id) : Promise.resolve()).then(() => store.toast({ title: 'Reclassify queued', body: 'This post will be ranked again on the next batch.' })).catch((e: Error) => store.toast({ title: 'Could not reclassify', body: e.message, tone: 'error' })); }} />
             </div>
           ) : null}
