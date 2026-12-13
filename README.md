@@ -153,7 +153,7 @@ cd extension && npm test
 cd app && npm run tauri:build
 ```
 
-Load the extension from `extension/` via `chrome://extensions` (Developer mode, Load unpacked), then generate a pairing code in the app and enter it in the extension's options page.
+Load the extension from `extension/` via `chrome://extensions` (Developer mode, Load unpacked), then generate a pairing code in the app and enter it in the popup that opens from the extension icon in the toolbar.
 
 Both `npm run dev` and `tauri build` fail if `app/src-tauri/binaries/oppwire-backend-<target-triple>` is missing. `npm run sidecar` builds the real one; for dev only, an empty file with that name is enough (`touch app/src-tauri/binaries/oppwire-backend-aarch64-apple-darwin` on Apple Silicon). The build is unsigned.
 
