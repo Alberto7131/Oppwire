@@ -14,6 +14,10 @@ dependencies = [
   "yt-dlp[default]>=2026.12.12",
   "faster-whisper>=1.2.1",
   "av>=11,<19",  # 19 dropped an argument faster-whisper 1.2.1 passes, so no audio decodes
+  "numpy",
+  "onnxruntime",
+  "tokenizers",
+  "huggingface-hub",
 ]
 
 [dependency-groups]
