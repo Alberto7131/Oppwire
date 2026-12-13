@@ -72,14 +72,19 @@ def builtin_pass(db: Session, prefs: UserPrefs, limit: int = BUILTIN_CHUNK) -> i
 
 
 def select_batch(db: Session, s: LLMSettings) -> list[Post]:
-    """Gate: only posts the built-in classifier rated important (priority >= T) or was unsure about (confidence < T)."""
+    """Gate: only posts the built-in classifier rated important (priority >= T) or was unsure about (confidence < T),
+    plus posts the provider judged before their image text was read."""
     cur, err = Classification, aliased(Classification)
     attempts = (select(func.count()).select_from(err)
                 .where(err.post_id == Post.id, err.is_current.is_(False), err.error.is_not(None), err.provider == s.provider,
                        err.created_at > cur.created_at)
                 .correlate(Post, cur).scalar_subquery())
+    seen = aliased(Classification)
+    judged = (select(seen.id).where(seen.post_id == Post.id, seen.provider != "builtin", seen.error.is_(None))
+              .correlate(Post).exists())
+    reread = and_(Post.media_text != "", judged)  # otherwise the built-in result would silently replace the provider's
     stmt = (select(Post).join(cur, and_(cur.post_id == Post.id, cur.is_current.is_(True)))
-            .where(cur.provider == "builtin", or_(cur.priority >= s.priority_threshold, cur.confidence < s.confidence_threshold),
+            .where(cur.provider == "builtin", or_(cur.priority >= s.priority_threshold, cur.confidence < s.confidence_threshold, reread),
                    attempts < MAX_ATTEMPTS)
             .order_by(cur.priority.desc(), Post.ingested_at).limit(s.batch_size))
     return list(db.scalars(stmt))

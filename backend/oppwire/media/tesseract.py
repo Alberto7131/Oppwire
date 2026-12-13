@@ -21,7 +21,7 @@ def find_tesseract() -> str | None:
 
 
 def parse_tsv(tsv: str) -> tuple[str, float]:
-    """Returns (text, mean word confidence 0 to 100)."""
+    """Returns (text of the trusted words, mean confidence 0 to 100 over every word, so junk drags it down)."""
     lines: dict[tuple[str, ...], list[str]] = {}
     confs: list[float] = []
     for row in tsv.splitlines()[1:]:
@@ -32,9 +32,11 @@ def parse_tsv(tsv: str) -> tuple[str, float]:
             conf = float(cols[10])
         except ValueError:
             continue
+        if conf < 0:
+            continue
+        confs.append(conf)
         if conf >= MIN_WORD_CONF:
             lines.setdefault(tuple(cols[1:5]), []).append(cols[11].strip())
-            confs.append(conf)
     return "\n".join(" ".join(words) for words in lines.values()), sum(confs) / len(confs) if confs else 0.0
 
 

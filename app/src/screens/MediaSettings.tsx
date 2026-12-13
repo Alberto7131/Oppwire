@@ -48,6 +48,7 @@ export function MediaSettings({ cloud }: { cloud: boolean }) {
               { value: 'ai', label: 'AI provider' },
               { value: 'tesseract_then_ai', label: 'Tesseract, then AI provider', hint: 'The provider is asked only when Tesseract finds little.' },
             ]} />
+            {usesAi && view.ai_reading ? <p className="body-sm screen__sub">The model has to accept images.</p> : null}
             {usesAi && view.ai_reading ? (
               <Slider label="AI images per hour" min={0} max={100} value={settings.max_ai_images_per_hour} onChange={(v) => set({ max_ai_images_per_hour: v })} format={(v) => (v === 0 ? 'Unlimited' : `${v}`)} />
             ) : null}

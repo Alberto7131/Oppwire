@@ -1,7 +1,7 @@
 """Reads the text in post images, then has the post classified again with it.
 
 A post "waits" (no attempt used) when the reader it needs is unavailable, and "fails" after MAX_ATTEMPTS when its images
-cannot be read.
+cannot be read. Nothing is downloaded while the reader is known to be unavailable.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from ..llm.worker import load_settings, reclassify
 from ..models import Classification, Post
 from .fetch import MediaError, fetch_image
 from .settings import MediaSettings, load_media_settings
-from .tesseract import find_tesseract, readable, run_tesseract
+from .tesseract import MIN_CONF, find_tesseract, readable, run_tesseract
 
 log = logging.getLogger("oppwire.media")
 MAX_ATTEMPTS = 2
@@ -32,6 +32,7 @@ MAX_TEXT = 2000
 BATCH = 5
 POLL_SECONDS = 5
 PAUSE_SECONDS = 300
+WAIT_SECONDS = 60
 # Narrower than the classifier's noise list on purpose: skipping here means the image is never looked at.
 _PROMO = re.compile(r"\b(giveaway|follow (me|for)|like and subscribe|use code|% off|promo|sponsored)\b")
 
@@ -52,6 +53,7 @@ class MediaWorker:
         self.paused_until = 0.0
         self.pause_reason = ""
         self.last_error: str | None = None
+        self.waiting = False
 
     def status(self) -> dict:
         return {"last_error": self.last_error}
@@ -66,37 +68,57 @@ class MediaWorker:
         """Returns how many posts were finished (read, failed or skipped)."""
         media, llm = await self._db(lambda db: (load_media_settings(db), load_settings(db)))
         if not media.images:
-            self.last_error = None
+            self.last_error, self.waiting = None, False
             return 0
         posts = await self._db(self._candidates)
         provider, unavailable = await self._provider(media, llm) if posts else (None, None)
-        finished, error = 0, None
+        exe = self.find() if posts else None
+        finished, error, waiting, answered, refused = 0, None, False, False, []
         for post in posts:
             if self._skip(post, media, llm):
                 await self._db(self._save, post.id, "skipped")
                 finished += 1
                 continue
-            texts, failure = [], None
+            if blocked := self._blocked(media, provider, unavailable, exe):
+                error, waiting = blocked, True
+                break
+            texts, failure, by_provider = [], None, False
             for url in _images(post):
                 try:
                     data, mime = await self.fetch(url)
-                    texts.append(await self._read(data, mime, media, provider, unavailable))
+                    text, used_ai = await self._read(data, mime, media, provider, exe)
+                    texts.append(text)
+                    answered = answered or used_ai
                 except _Wait as e:
-                    error = str(e)
+                    error, waiting = str(e), True
                     break
-                except (MediaError, ProviderError) as e:
+                except MediaError as e:
                     failure = str(e)
+                except ProviderError as e:
+                    failure, by_provider = str(e), True
                 except Exception as e:  # one odd post must not stall the queue
                     failure = f"unexpected error ({type(e).__name__})"
-            else:
-                if not texts:
-                    error = failure
-                    finished += await self._db(self._fail, post.id, failure)
-                    continue
             if texts:  # keep what was read, even if the reader ran out part way
                 await self._db(self._save, post.id, "done", "\n".join(t for t in texts if t)[:MAX_TEXT])
                 finished += 1
-        self.last_error = error
+            elif not waiting:
+                error = failure
+                if by_provider:
+                    refused.append((post.id, failure))
+                else:
+                    finished += await self._db(self._fail, post.id, failure)
+            if waiting:
+                break
+        # A refusal counts against the post only if the provider read something else. Otherwise it is the model or the
+        # server that is wrong, and charging for it would fail every image post.
+        # shortcut: a lone bad image retries every 5 minutes until another one is read.
+        if refused and answered:
+            for post_id, message in refused:
+                finished += await self._db(self._fail, post_id, message)
+        elif refused:
+            self.pause_reason = refused[-1][1]
+            self.paused_until, waiting = self.clock() + PAUSE_SECONDS, True
+        self.last_error, self.waiting = error, waiting
         return finished
 
     async def _provider(self, media: MediaSettings, llm: LLMSettings):
@@ -109,30 +131,43 @@ class MediaWorker:
             return None, str(e)
         return (provider, None) if hasattr(provider, "read_image") else (None, None)
 
-    async def _read(self, data: bytes, mime: str, media: MediaSettings, provider, unavailable: str | None) -> str:
-        if media.reader == "ai":
-            if unavailable:
-                raise _Wait(unavailable)
-            if provider:
-                return await self._ask(provider, data, mime, media)
-        exe = self.find()
-        if not exe:
-            raise _Wait("Tesseract is not installed.")
-        text, conf = await self.ocr(data, exe)
-        if media.reader == "tesseract_then_ai" and provider and not readable(text, conf):
-            try:
-                return await self._ask(provider, data, mime, media) or text
-            except (_Wait, ProviderError):
-                pass
-        return text
-
-    async def _ask(self, provider, data: bytes, mime: str, media: MediaSettings) -> str:
+    def _limit(self, media: MediaSettings) -> str | None:
+        """Why the provider may not be asked right now."""
         if self.clock() < self.paused_until:
-            raise _Wait(self.pause_reason)
+            return self.pause_reason
         while self.calls and self.calls[0] <= self.clock() - 3600:
             self.calls.popleft()
         if media.max_ai_images_per_hour and len(self.calls) >= media.max_ai_images_per_hour:
-            raise _Wait("Hourly AI image limit reached.")
+            return "Hourly AI image limit reached."
+        return None
+
+    def _blocked(self, media: MediaSettings, provider, unavailable: str | None, exe: str | None) -> str | None:
+        """Why no image can be read at all. Checked before downloading."""
+        if media.reader == "ai":
+            if unavailable:
+                return unavailable
+            if provider:
+                return self._limit(media)
+        return None if exe else "Tesseract is not installed."
+
+    async def _read(self, data: bytes, mime: str, media: MediaSettings, provider, exe: str | None) -> tuple[str, bool]:
+        """Returns (text, whether the provider produced it)."""
+        if media.reader == "ai" and provider:
+            return await self._ask(provider, data, mime, media), True
+        text, conf = await self.ocr(data, exe)
+        if conf < MIN_CONF:  # mostly guesses, such as a script Tesseract has no data for
+            text = ""
+        if media.reader == "tesseract_then_ai" and provider and not readable(text, conf):
+            try:
+                if reply := await self._ask(provider, data, mime, media):
+                    return reply, True
+            except (_Wait, ProviderError):
+                pass
+        return text, False
+
+    async def _ask(self, provider, data: bytes, mime: str, media: MediaSettings) -> str:
+        if reason := self._limit(media):
+            raise _Wait(reason)
         self.calls.append(self.clock())
         try:
             return await provider.read_image(data, mime)
@@ -198,4 +233,4 @@ class MediaWorker:
             except Exception as e:
                 log.error("media iteration failed", extra={"event": "media_error", "error": type(e).__name__})
                 did = False
-            await asyncio.sleep(1 if did else POLL_SECONDS)
+            await asyncio.sleep(1 if did else WAIT_SECONDS if self.waiting else POLL_SECONDS)

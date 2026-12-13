@@ -45,7 +45,7 @@ class OllamaProvider:
         messages = [{"role": "user", "content": IMAGE_PROMPT, "images": [base64.b64encode(data).decode()]}]
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                return (await self._chat(client, messages)).strip()
+                return (await self._chat(client, messages, options={"temperature": 0, "num_predict": 1024})).strip()
         except httpx.HTTPError as e:
             raise ProviderError(f"Could not reach Ollama ({type(e).__name__}). Is it running?") from None
 

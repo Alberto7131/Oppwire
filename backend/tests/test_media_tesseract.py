@@ -20,8 +20,9 @@ def test_parse_tsv_keeps_lines_and_averages_confidence():
     assert parse_tsv(tsv) == ("Apply by\nFriday", 80.0)
 
 
-def test_parse_tsv_drops_words_under_40_confidence():
-    assert parse_tsv(HEAD + word(1, 1, 12, "§¤#") + word(1, 2, 39, "~~")) == ("", 0.0)
+def test_parse_tsv_drops_words_under_40_confidence_but_counts_them_in_the_mean():
+    assert parse_tsv(HEAD + word(1, 1, 12, "§¤#") + word(1, 2, 39, "~~")) == ("", 25.5)
+    assert parse_tsv(HEAD + word(1, 1, 90, "20") + word(1, 2, 10, "x") + word(1, 3, 20, "y")) == ("20", 40.0)
 
 
 def test_parse_tsv_ignores_layout_rows_and_blank_words():

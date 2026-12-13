@@ -41,7 +41,7 @@ async def test_ollama_sends_the_image_without_a_format():
     assert await OllamaProvider().read_image(b"img", "image/png") == "Hello"
     body = json.loads(route.calls[0].request.content)
     assert body["messages"] == [{"role": "user", "content": IMAGE_PROMPT, "images": [B64]}]
-    assert "format" not in body
+    assert "format" not in body and body["options"]["num_predict"] == 1024
 
 
 @respx.mock
