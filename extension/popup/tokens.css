@@ -1,0 +1,148 @@
+/* Oppwire — generated from tokens.json */
+@font-face { font-family: "Geist"; src: url("fonts/Geist-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+:root, [data-theme="dark"] {
+  --brand-forest: #14532d;
+  --brand-lime: #a3e635;
+  --brand-ink: #0f1f17;
+  --brand-paper: #f7f7f4;
+  --bg: #0b0f0d;
+  --surface: #101513;
+  --surface-raised: #161c19;
+  --surface-hover: #1c2420;
+  --surface-selected: #1e2a22;
+  --border: #252e29;
+  --border-strong: #6a7770;
+  --text: #e7ece8;
+  --text-muted: #a2ada6;
+  --text-faint: #8a958f;
+  --accent: #a3e635;
+  --accent-hover: #b6ee5c;
+  --on-accent: #0f1f17;
+  --accent-text: #a3e635;
+  --accent-subtle: #a3e6351a;
+  --focus-ring: #a3e635;
+  --cat-opportunity: #f0ae6a;
+  --cat-opportunity-subtle: #f0ae6a1f;
+  --cat-event: #80b3ee;
+  --cat-event-subtle: #80b3ee1f;
+  --cat-concept: #b9a6f2;
+  --cat-concept-subtle: #b9a6f21f;
+  --cat-news: #6cc5c6;
+  --cat-news-subtle: #6cc5c61f;
+  --cat-noise: #9aa49e;
+  --cat-noise-subtle: #8e98921a;
+  --source-linkedin: #5ba4f0;
+  --source-linkedin-subtle: #5ba4f024;
+  --source-x: #e7e9ea;
+  --source-x-subtle: #e7e9ea24;
+  --source-instagram: #f472b6;
+  --source-instagram-subtle: #f472b624;
+  --source-youtube: #ff6b6b;
+  --source-youtube-subtle: #ff6b6b24;
+  --status-ok: #7fd49b;
+  --status-ok-subtle: #7fd49b1f;
+  --status-warn: #e9cf5c;
+  --status-warn-subtle: #e9cf5c1f;
+  --status-error: #ff8f87;
+  --status-error-subtle: #ff8f871f;
+  --priority-on: #c9d2cc;
+  --priority-off: #36413b;
+  --shadow-popover: 0 8px 24px #00000080, 0 0 0 1px #252e29;
+  --shadow-panel: -12px 0 32px #00000066;
+}
+[data-theme="light"] {
+  --brand-forest: #14532d;
+  --brand-lime: #a3e635;
+  --brand-ink: #0f1f17;
+  --brand-paper: #f7f7f4;
+  --bg: #f7f7f4;
+  --surface: #fcfcfa;
+  --surface-raised: #ffffff;
+  --surface-hover: #f1f3ee;
+  --surface-selected: #e9f0e4;
+  --border: #e2e5df;
+  --border-strong: #7d877f;
+  --text: #0f1f17;
+  --text-muted: #47534c;
+  --text-faint: #5e6a63;
+  --accent: #a3e635;
+  --accent-hover: #93d326;
+  --on-accent: #0f1f17;
+  --accent-text: #14532d;
+  --accent-subtle: #14532d12;
+  --focus-ring: #14532d;
+  --cat-opportunity: #94500f;
+  --cat-opportunity-subtle: #94500f14;
+  --cat-event: #1c5da3;
+  --cat-event-subtle: #1c5da314;
+  --cat-concept: #5b41ad;
+  --cat-concept-subtle: #5b41ad14;
+  --cat-news: #0f6567;
+  --cat-news-subtle: #0f656714;
+  --cat-noise: #56615b;
+  --cat-noise-subtle: #5f6a6412;
+  --source-linkedin: #0a66c2;
+  --source-linkedin-subtle: #0a66c21a;
+  --source-x: #0f1419;
+  --source-x-subtle: #0f14191a;
+  --source-instagram: #c13584;
+  --source-instagram-subtle: #c135841a;
+  --source-youtube: #d11a1a;
+  --source-youtube-subtle: #d11a1a1a;
+  --status-ok: #1d6a3a;
+  --status-ok-subtle: #1d6a3a14;
+  --status-warn: #7a5e00;
+  --status-warn-subtle: #7a5e0014;
+  --status-error: #b3261e;
+  --status-error-subtle: #b3261e12;
+  --priority-on: #2f3b34;
+  --priority-off: #d3d8d2;
+  --shadow-popover: 0 8px 24px #0f1f171f, 0 0 0 1px #e2e5df;
+  --shadow-panel: -12px 0 32px #0f1f1714;
+}
+:root {
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed: 56px;
+  --detail-panel-width: 420px;
+  --titlebar-height: 40px;
+  --control-height: 32px;
+  --control-height-sm: 26px;
+  --row-height: 40px;
+  --row-height-dense: 32px;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-sans); font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.title-lg { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.title { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.body-strong { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 500; }
+.body-sm { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }
+.overline { font-family: var(--font-sans); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; }
+.mono-code { font-family: var(--font-mono); font-size: 40px; line-height: 48px; font-weight: 500; letter-spacing: 0.08em; }
+.mono-stat { font-family: var(--font-mono); font-size: 20px; line-height: 28px; font-weight: 500; }
+.mono { font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 400; }
+.mono-sm { font-family: var(--font-mono); font-size: 11px; line-height: 16px; font-weight: 500; }

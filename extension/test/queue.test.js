@@ -73,6 +73,7 @@ describe('flush', () => {
     assert.deepEqual(f.calls.slice(0, 3).map((c) => c.body.posts.length), [200, 200, 50]);
     assert.equal(f.calls[0].url, 'http://127.0.0.1:50000/ingest');
     assert.equal(f.calls[0].init.headers.authorization, 'Bearer dev-token');
+    assert.match(f.calls[0].init.headers['x-oppwire-instance'], /^[\w-]{16,}$/);
     assert.equal(await queuedCount(), 0);
     const st = await getStatus();
     assert.equal(st.backend, 'ok');
@@ -143,11 +144,11 @@ describe('flush', () => {
     assert.deepEqual([r.sent, r.dropped, await queuedCount()], [2, 1, 0]);
   });
 
-  test('idle queue pings /health so status still updates', async () => {
+  test('idle queue pings /ping so status still updates', async () => {
     await paired();
     const f = fakeFetch(new TypeError('refused'));
     await flush({ fetchImpl: f });
-    assert.equal(f.calls[0].url.endsWith('/health'), true);
+    assert.equal(f.calls[0].url.endsWith('/ping'), true);
     assert.equal((await getStatus()).backend, 'down');
   });
 

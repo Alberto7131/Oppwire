@@ -3,15 +3,23 @@ export const SITES = ['instagram', 'linkedin', 'x', 'youtube'];
 export const DEFAULT_PORT = 47821;
 const store = () => globalThis.chrome.storage.local;
 
+export const SPEEDS = ['slow', 'normal', 'fast'];
+const AUTO_DEFAULT = { enabled: false, onStartup: false, everyHours: 0, speed: 'normal' };
+const AUTO_SITE_DEFAULT = { enabled: false, target: 50 };
+
 export async function getSettings() {
   const { settings = {} } = await store().get('settings');
   const sites = Object.fromEntries(SITES.map((s) => [s, settings.sites?.[s] ?? true]));
-  return { port: settings.port ?? DEFAULT_PORT, sites };
+  const auto = { ...AUTO_DEFAULT, ...settings.auto };
+  auto.sites = Object.fromEntries(SITES.map((s) => [s, { ...AUTO_SITE_DEFAULT, ...settings.auto?.sites?.[s] }]));
+  return { port: settings.port ?? DEFAULT_PORT, sites, auto, overlay: settings.overlay ?? false };
 }
 
 export async function setSettings(patch) {
   const cur = await getSettings();
-  const next = { ...cur, ...patch, sites: { ...cur.sites, ...patch.sites } };
+  const auto = { ...cur.auto, ...patch.auto, sites: { ...cur.auto.sites } };
+  for (const [s, v] of Object.entries(patch.auto?.sites ?? {})) auto.sites[s] = { ...auto.sites[s], ...v };
+  const next = { ...cur, ...patch, sites: { ...cur.sites, ...patch.sites }, auto };
   await store().set({ settings: next });
   return next;
 }

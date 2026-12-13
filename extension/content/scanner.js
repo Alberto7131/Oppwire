@@ -1,69 +1,84 @@
-// Finds post nodes as the page grows and parses a node only after it has actually been scrolled into view.
-// No scrolling, clicking or navigation is ever performed here.
-const MAX_ATTEMPTS = 3;
-const RETRY_MS = 1500;
+// Finds post nodes as the page grows and parses each one as soon as it is in the DOM, so a virtualized feed
+// cannot remove it before it is read. Reads only: scrolling is done by autoscroll.js, never here.
+const MAX_ATTEMPTS = 5;
 
 export function createScanner({
-  extractor, root, send,
-  IO = IntersectionObserver, MO = MutationObserver,
-  raf = requestAnimationFrame, later = setTimeout,
+  extractor, getRoot = () => document.body, send,
+  MO = MutationObserver, later = setTimeout,
+  throttleMs = 200, sweepMs = 2000, log = null, onState = null,
 }) {
-  const seen = new Set(); // in-page dedupe; the service worker keeps the durable one
-  const observed = new WeakSet();
-  const attempts = new WeakMap();
-  const visible = new Set();
-  let scanQueued = false;
-  let parseQueued = false;
+  const nodes = new WeakMap(); // post node -> { parsed, attempts, dirty, failed }
+  const seenKeys = new Set(); // in-page dedupe; the service worker keeps the durable one
+  const touched = new Set(); // elements mutated since the last scan
+  const stats = { seen: 0, parsed: 0, failed: 0 };
+  let root = null;
+  let stopped = false;
+  let queued = false;
+  let replayAll = false;
 
-  const isViewed = (e) => e.isIntersecting && (e.intersectionRatio >= 0.3 || e.intersectionRect.height >= 300);
+  const NO_ID = 'No post id found (ad, promoted post, or still loading)';
+  const emit = (node, state, info) => { try { onState?.(node, state, info); } catch { /* the overlay must never break parsing */ } };
+  const tryParse = (node) => {
+    try { return { post: extractor.parse(node) }; } catch (e) { return { error: `Extractor error: ${e?.message ?? e}` }; } // a broken selector must never break the host page
+  };
 
-  const io = new IO((entries) => {
-    for (const e of entries) if (isViewed(e)) visible.add(e.target);
-    scheduleParse();
-  }, { threshold: [0, 0.1, 0.3, 0.6] });
-
-  function scheduleParse() {
-    if (parseQueued || visible.size === 0) return;
-    parseQueued = true;
-    raf(() => { // all DOM reads for this frame happen together
-      parseQueued = false;
-      const batch = [...visible];
-      visible.clear();
-      const out = [];
-      for (const node of batch) {
-        if (!node.isConnected) continue;
-        let post = null;
-        try { post = extractor.parse(node); } catch { /* a broken selector must never break the host page */ }
-        if (!post) {
-          const n = (attempts.get(node) ?? 0) + 1;
-          attempts.set(node, n);
-          if (n < MAX_ATTEMPTS) later(() => { visible.add(node); scheduleParse(); }, RETRY_MS); // still hydrating
-          continue;
-        }
-        const key = `${post.source}:${post.native_id}:${post.extractor_version}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(post);
-      }
-      if (out.length) send(out);
-    });
-  }
-
-  function scan() {
+  // sweep=true also retries nodes that were still hydrating; mutation scans only look at new or changed nodes.
+  function scan(sweep) {
+    for (const el of touched) for (let p = el; p; p = p.parentElement) { const st = nodes.get(p); if (st) { st.dirty = true; break; } }
+    touched.clear();
+    const out = [];
     for (const node of extractor.findPostNodes(root)) {
-      if (observed.has(node)) continue;
-      observed.add(node);
-      io.observe(node);
+      let st = nodes.get(node);
+      if (!st) { st = { parsed: false, attempts: 0, dirty: false, failed: false }; nodes.set(node, st); stats.seen++; emit(node, 'detected'); }
+      else if (st.dirty) { st.dirty = false; st.attempts = 0; st.failed = false; st.parsed = false; emit(node, 'detected'); } // recycled or re-rendered node
+      else if (replayAll) { emit(node, st.parsed ? 'parsed' : st.failed ? 'failed' : 'detected', { post: st.post, reason: st.reason }); continue; }
+      else if (st.parsed || !sweep || st.attempts >= MAX_ATTEMPTS) continue;
+      emit(node, 'parsing');
+      const { post, error } = tryParse(node);
+      if (!post) {
+        st.attempts++;
+        if (st.attempts >= MAX_ATTEMPTS && !st.failed) { st.failed = true; st.reason = error ?? NO_ID; stats.failed++; emit(node, 'failed', { reason: st.reason }); }
+        else if (!st.failed) emit(node, 'detected', { reason: error ?? `Waiting for content (attempt ${st.attempts})` });
+        continue;
+      }
+      st.parsed = true; st.post = post;
+      emit(node, 'parsed', { post });
+      const key = `${post.source}:${post.native_id}:${post.extractor_version}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      stats.parsed++;
+      out.push(post);
     }
+    if (out.length) send(out);
+    if (log && (out.length || sweep)) log(extractor.siteId, { ...stats });
   }
 
-  const mo = new MO(() => {
-    if (scanQueued) return;
-    scanQueued = true;
-    raf(() => { scanQueued = false; scan(); });
-  });
-  mo.observe(root, { childList: true, subtree: true });
-  scan();
+  function schedule() {
+    if (queued || stopped) return;
+    queued = true;
+    later(() => { queued = false; if (!stopped) scan(false); }, throttleMs); // throttle, not debounce: a constantly mutating feed still gets scanned
+  }
 
-  return { stop() { mo.disconnect(); io.disconnect(); visible.clear(); } };
+  const mo = new MO((records) => {
+    for (const r of records ?? []) touched.add(r.target.nodeType === 1 ? r.target : r.target.parentElement);
+    schedule();
+  });
+  const attach = () => { root = getRoot(); mo.observe(root, { childList: true, subtree: true, characterData: true }); };
+  attach();
+  scan(false);
+
+  // Safety net: retries nodes that were still hydrating, and re-attaches after an SPA navigation swaps the root.
+  const tick = () => {
+    if (stopped) return;
+    if (getRoot() !== root) { mo.disconnect(); attach(); }
+    scan(true);
+    later(tick, sweepMs);
+  };
+  later(tick, sweepMs);
+
+  return {
+    stats: () => ({ ...stats }),
+    replay() { replayAll = true; scan(false); replayAll = false; }, // re-announce every known node, for an overlay switched on mid-session
+    stop() { stopped = true; mo.disconnect(); },
+  };
 }

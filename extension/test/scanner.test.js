@@ -3,106 +3,110 @@ import { beforeEach, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createScanner } from '../content/scanner.js';
 
-class FakeIO {
-  static last;
-  constructor(cb) { this.cb = cb; this.targets = new Set(); this.disconnected = false; FakeIO.last = this; }
-  observe(n) { this.targets.add(n); }
-  disconnect() { this.disconnected = true; }
-  view(node, extra = {}) { this.cb([{ target: node, isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 500 }, ...extra }]); }
-}
 class FakeMO {
   static last;
-  constructor(cb) { this.cb = cb; this.disconnected = false; FakeMO.last = this; }
-  observe() {}
+  constructor(cb) { this.cb = cb; this.observed = null; this.disconnected = false; FakeMO.last = this; }
+  observe(root) { this.observed = root; this.disconnected = false; }
   disconnect() { this.disconnected = true; }
+  fire(...targets) { this.cb(targets.map((target) => ({ target }))); }
 }
 
-let doc, frames, timers, sent, parsed;
-const raf = (fn) => frames.push(fn);
-const runFrames = () => { while (frames.length) frames.shift()(); };
+let doc, timers, sent;
 const later = (fn) => timers.push(fn);
+const runTimers = () => timers.splice(0).forEach((t) => t());
 const extractor = {
   siteId: 'x', version: '1',
   findPostNodes: (root) => [...root.querySelectorAll('article')],
-  parse(node) { parsed.push(node.id); return node.dataset.bad ? null : { source: 'x', native_id: node.id, extractor_version: '1' }; },
+  parse(node) { return node.dataset.bad ? null : { source: 'x', native_id: node.dataset.id ?? node.id, extractor_version: '1' }; },
 };
 const add = (id, attrs = '') => { doc.body.insertAdjacentHTML('beforeend', `<article id="${id}" ${attrs}></article>`); return doc.getElementById(id); };
-const make = () => createScanner({ extractor, root: doc.body, send: (p) => sent.push(...p), IO: FakeIO, MO: FakeMO, raf, later });
+const make = (o = {}) => createScanner({ extractor, getRoot: () => doc.body, send: (p) => sent.push(...p), MO: FakeMO, later, ...o });
 
-beforeEach(() => { doc = new JSDOM('<body></body>').window.document; frames = []; timers = []; sent = []; parsed = []; });
+beforeEach(() => { doc = new JSDOM('<body></body>').window.document; timers = []; sent = []; });
 
-test('observes nodes but parses nothing until they are scrolled into view', () => {
+test('parses posts already on the page immediately, without waiting for a scroll', () => {
   add('a'); add('b');
   make();
-  assert.equal(FakeIO.last.targets.size, 2);
-  runFrames();
-  assert.deepEqual(parsed, []);
-  assert.deepEqual(sent, []);
+  assert.deepEqual(sent.map((p) => p.native_id), ['a', 'b']);
 });
 
-test('parses a node once it is viewed, and never re-sends it', () => {
-  const a = add('a');
+test('parses posts added later, throttled into one scan', () => {
   make();
-  FakeIO.last.view(a); runFrames();
-  FakeIO.last.view(a); runFrames();
-  assert.deepEqual(sent.map((p) => p.native_id), ['a']);
+  const a = add('a'); add('b');
+  FakeMO.last.fire(a, doc.body); FakeMO.last.fire(a);
+  assert.equal(timers.length, 2, 'one throttled scan plus the sweep timer');
+  runTimers();
+  assert.deepEqual(sent.map((p) => p.native_id), ['a', 'b']);
 });
 
-test('ignores barely-visible nodes', () => {
+test('never sends the same post twice', () => {
   const a = add('a');
   make();
-  FakeIO.last.view(a, { intersectionRatio: 0.05, intersectionRect: { height: 20 } }); runFrames();
-  FakeIO.last.cb([{ target: a, isIntersecting: false, intersectionRatio: 0, intersectionRect: { height: 0 } }]); runFrames();
-  assert.deepEqual(parsed, []);
-});
-
-test('a tall post counts as viewed by visible height even if the ratio is small', () => {
-  const a = add('a');
-  make();
-  FakeIO.last.view(a, { intersectionRatio: 0.1, intersectionRect: { height: 400 } }); runFrames();
+  FakeMO.last.fire(a, doc.body); runTimers();
+  runTimers();
   assert.equal(sent.length, 1);
 });
 
-test('picks up nodes added later via the mutation observer, batched in one frame', () => {
-  make();
-  const a = add('a'); const b = add('b');
-  FakeMO.last.cb(); FakeMO.last.cb();
-  assert.equal(frames.length, 1, 'multiple mutations coalesce into one scan frame');
-  runFrames();
-  assert.equal(FakeIO.last.targets.size, 2);
-  FakeIO.last.cb([{ target: a, isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 500 } },
-                  { target: b, isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 500 } }]);
-  assert.equal(frames.length, 1, 'both reads happen in a single frame');
-  runFrames();
-  assert.equal(sent.length, 2);
-});
-
-test('retries an unhydrated node up to 3 times then gives up', () => {
+test('retries a node that was still hydrating and parses it once ready', () => {
   const a = add('a', 'data-bad="1"');
   make();
-  FakeIO.last.view(a); runFrames();
-  for (let i = 0; i < 5; i++) { timers.splice(0).forEach((t) => t()); runFrames(); }
-  assert.equal(parsed.length, 3);
   assert.deepEqual(sent, []);
+  runTimers(); // sweep, still not ready
+  delete a.dataset.bad;
+  runTimers(); // next sweep
+  assert.deepEqual(sent.map((p) => p.native_id), ['a']);
+});
+
+test('gives up on a node after repeated failures and counts it as failed', () => {
+  add('a', 'data-bad="1"');
+  const s = make();
+  for (let i = 0; i < 8; i++) runTimers();
+  assert.deepEqual(s.stats(), { seen: 1, parsed: 0, failed: 1 });
+});
+
+test('a recycled node that now holds a different post is parsed again', () => {
+  const a = add('a', 'data-id="one"');
+  make();
+  a.dataset.id = 'two';
+  FakeMO.last.fire(a); runTimers();
+  assert.deepEqual(sent.map((p) => p.native_id), ['one', 'two']);
+});
+
+test('a mutation inside an already parsed post does not re-send it', () => {
+  const a = add('a');
+  make();
+  FakeMO.last.fire(a); runTimers();
+  assert.equal(sent.length, 1);
 });
 
 test('a throwing extractor does not escape', () => {
-  const a = add('a');
-  createScanner({ extractor: { ...extractor, parse() { throw new Error('selector broke'); } }, root: doc.body, send: () => {}, IO: FakeIO, MO: FakeMO, raf, later });
-  FakeIO.last.view(a);
-  assert.doesNotThrow(runFrames);
+  add('a');
+  assert.doesNotThrow(() => make({ extractor: { ...extractor, parse() { throw new Error('selector broke'); } } }));
 });
 
-test('skips nodes removed from the DOM before the frame runs', () => {
-  const a = add('a');
-  make();
-  FakeIO.last.view(a);
-  a.remove();
-  runFrames();
-  assert.deepEqual(parsed, []);
+test('re-attaches to the new root after an SPA navigation replaces the body', () => {
+  add('a');
+  let root = doc.body;
+  make({ getRoot: () => root });
+  const first = FakeMO.last;
+  root = doc.createElement('div');
+  root.innerHTML = '<article id="b"></article>';
+  runTimers(); // sweep notices the swap
+  assert.equal(first.observed, root);
+  assert.deepEqual(sent.map((p) => p.native_id), ['a', 'b']);
 });
 
-test('stop() disconnects both observers', () => {
-  make().stop();
-  assert.ok(FakeIO.last.disconnected && FakeMO.last.disconnected);
+test('counters report seen, parsed and failed to the logger', () => {
+  add('a'); add('b', 'data-bad="1"');
+  const logs = [];
+  make({ log: (site, s) => logs.push([site, s]) });
+  assert.deepEqual(logs.at(-1), ['x', { seen: 2, parsed: 1, failed: 0 }]);
+});
+
+test('stop() disconnects the observer and ends the sweep', () => {
+  const s = make();
+  s.stop();
+  assert.ok(FakeMO.last.disconnected);
+  runTimers();
+  assert.equal(timers.length, 0);
 });

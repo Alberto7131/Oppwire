@@ -1,15 +1,23 @@
-import { checkHealth, pair, unpair } from '../lib/api.js';
+import { checkHealth } from '../lib/api.js';
+import { pair, unpair } from '../lib/pairing.js';
 import { flush, queuedCount } from '../lib/queue.js';
-import { SITES, getSettings, getStatus, getToken, setSettings } from '../lib/settings.js';
+import { SITES, SPEEDS, getSettings, getStatus, getToken, setSettings } from '../lib/settings.js';
 
+document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+const SITE_NAMES = { instagram: 'Instagram', linkedin: 'LinkedIn', x: 'X', youtube: 'YouTube' };
 const $ = (id) => document.getElementById(id);
+// Never overwrite a field the person is typing in: render() re-runs every few seconds.
+const setVal = (el, v) => { if (document.activeElement !== el) el.value = v; };
+const patchAuto = (auto) => setSettings({ auto });
 const refreshBadge = () => chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => {});
 
 async function render() {
   const [token, status, settings, queued, health] = await Promise.all([getToken(), getStatus(), getSettings(), queuedCount(), checkHealth()]);
   $('port').value = settings.port;
   $('queued').textContent = queued;
-  $('pair-section').hidden = !!token && !status.authFailed;
+  const paired = !!token && !status.authFailed;
+  $('pair-toggle').hidden = paired;
+  if (paired) $('pair-pop').hidden = true;
   $('unpair').disabled = !token;
   let text; let cls = 'bad';
   if (!health.ok) text = `Backend not reachable on port ${settings.port} (${health.error}). Is the Oppwire app running?`;
@@ -20,26 +28,97 @@ async function render() {
   $('status').className = cls;
   $('sites').replaceChildren(...SITES.map((s) => {
     const label = document.createElement('label');
+    label.className = 'switch-row';
     const box = document.createElement('input');
     box.type = 'checkbox';
+    box.className = 'switch';
     box.checked = settings.sites[s];
     box.addEventListener('change', () => setSettings({ sites: { [s]: box.checked } }));
-    label.append(box, ` ${s}`);
+    label.append(box, SITE_NAMES[s]);
+    box.setAttribute('role', 'switch');
     return label;
   }));
+  $('overlay').checked = settings.overlay;
+  renderAuto(settings.auto, (await chrome.storage.local.get('autorun')).autorun);
 }
+
+const autoRows = {};
+function buildAuto() {
+  $('auto-sites').replaceChildren(...SITES.map((s) => {
+    const row = document.createElement('div');
+    row.className = 'auto-site';
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox'; box.className = 'switch'; box.setAttribute('role', 'switch');
+    box.addEventListener('change', () => patchAuto({ sites: { [s]: { enabled: box.checked } } }));
+    label.append(box, NAMES[s]);
+    const n = document.createElement('input');
+    n.type = 'number'; n.min = 1; n.max = 1000; n.title = `Posts to collect on ${NAMES[s]}`; n.setAttribute('aria-label', `${NAMES[s]} posts to collect`);
+    n.addEventListener('change', () => { const v = Math.floor(Number(n.value)); if (v >= 1 && v <= 1000) patchAuto({ sites: { [s]: { target: v } } }); });
+    row.append(label, n, Object.assign(document.createElement('span'), { className: 'hint', textContent: 'posts' }));
+    autoRows[s] = { box, n };
+    return row;
+  }));
+  $('auto-enabled').addEventListener('change', (e) => patchAuto({ enabled: e.target.checked }));
+  $('auto-startup').addEventListener('change', (e) => patchAuto({ onStartup: e.target.checked }));
+  $('auto-speed').addEventListener('change', (e) => SPEEDS.includes(e.target.value) && patchAuto({ speed: e.target.value }));
+  $('auto-hours').addEventListener('change', (e) => { const v = Math.floor(Number(e.target.value)); if (v >= 0 && v <= 168) patchAuto({ everyHours: v }); });
+}
+
+function renderAuto(auto, run) {
+  $('auto-enabled').checked = auto.enabled;
+  $('auto-startup').checked = auto.onStartup;
+  $('auto-speed').value = auto.speed;
+  setVal($('auto-hours'), auto.everyHours);
+  for (const s of SITES) { autoRows[s].box.checked = auto.sites[s].enabled; setVal(autoRows[s].n, auto.sites[s].target); }
+  const running = run?.state === 'running';
+  $('auto-run').disabled = running || !auto.enabled || !SITES.some((s) => auto.sites[s].enabled);
+  $('auto-stop').disabled = !running;
+  const lines = [];
+  if (run) {
+    const head = running ? 'Running' : run.state === 'done' ? 'Last run: done' : `Last run: stopped (${run.reason})`;
+    lines.push([head, '']);
+    for (const s of SITES) {
+      const r = run.results?.[s]; const cur = run.current?.site === s ? run.current : null;
+      if (cur) lines.push([NAMES[s], `scrolling, ${cur.collected} of ${cur.target}`]);
+      else if (r) lines.push([NAMES[s], `${r.collected} collected, ${r.status === 'done' ? 'done' : `stopped (${r.reason})`}`]);
+    }
+  }
+  $('auto-status').replaceChildren(...lines.map(([a, b]) => {
+    const d = document.createElement('div');
+    d.append(Object.assign(document.createElement('span'), { textContent: a }), Object.assign(document.createElement('span'), { textContent: b }));
+    return d;
+  }));
+}
+
+$('auto-run').addEventListener('click', async () => {
+  const r = await chrome.runtime.sendMessage({ type: 'auto-run' }).catch((e) => ({ ok: false, error: e.message }));
+  $('auto-msg').textContent = r?.ok ? '' : r?.error ?? 'Could not start.';
+  await render();
+});
+$('auto-stop').addEventListener('click', async () => { await chrome.runtime.sendMessage({ type: 'auto-stop' }).catch(() => {}); await render(); });
 
 $('save-port').addEventListener('click', async () => {
   const port = Number($('port').value);
   if (Number.isInteger(port) && port >= 1024 && port <= 65535) { await setSettings({ port }); await render(); }
 });
+$('pair-toggle').addEventListener('click', () => {
+  const pop = $('pair-pop');
+  pop.hidden = !pop.hidden;
+  $('pair-toggle').setAttribute('aria-expanded', String(!pop.hidden));
+  if (!pop.hidden) $('code').focus();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('pair-pop').hidden = true; $('pair-toggle').setAttribute('aria-expanded', 'false'); } });
 $('pair').addEventListener('click', async () => {
   $('pair-msg').textContent = '';
-  try { await pair($('code').value); $('code').value = ''; await refreshBadge(); } catch (e) { $('pair-msg').textContent = e.message; }
+  try { await pair($('code').value, $('profile').value); $('code').value = ''; await refreshBadge(); } catch (e) { $('pair-msg').textContent = e.message; }
   await render();
 });
 $('flush').addEventListener('click', async () => { await flush({ force: true }); await refreshBadge(); await render(); });
 $('unpair').addEventListener('click', async () => { await unpair(); await refreshBadge(); await render(); });
 
+$('overlay').addEventListener('change', (e) => setSettings({ overlay: e.target.checked }));
+buildAuto();
 render();
 setInterval(render, 5000);
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pair').click(); });

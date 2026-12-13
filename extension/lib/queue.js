@@ -1,4 +1,6 @@
 import { done, req, withDb } from './idb.js';
+import { trace } from './log.js';
+import { authHeaders } from './pairing.js';
 import { getSettings, getStatus, getToken, setStatus } from './settings.js';
 
 export const SEEN_CAP = 20_000;
@@ -74,7 +76,7 @@ async function withLock(fn) {
 }
 
 /**
- * Sends queued posts. Safe to call from alarm, enqueue threshold and the options page at once (Web Lock).
+ * Sends queued posts. Safe to call from alarm, enqueue threshold and the popup at once (Web Lock).
  * `force` skips the backoff window (used by the "flush now" button).
  */
 export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now = Date.now, force = false } = {}) {
@@ -85,6 +87,7 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
     if (!force && status.backoffUntil > now()) return { sent: 0, reason: 'backoff' };
     const { port } = await getSettings();
     const base = `http://127.0.0.1:${port}`;
+    const headers = await authHeaders();
 
     const fail = async (error, backend) => {
       const failures = status.failures + 1;
@@ -93,7 +96,7 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
     };
     const post = (posts) => fetchImpl(`${base}/ingest`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ posts }),
     });
 
@@ -103,11 +106,13 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
       for (;;) {
         const rows = await peek(BATCH);
         if (rows.length === 0) {
-          const r = await fetchImpl(`${base}/health`); // idle: still learn whether the backend is up
-          if (!r.ok) return await fail(`health ${r.status}`, 'error');
+          const r = await fetchImpl(`${base}/ping`, { method: 'POST', headers }); // idle: heartbeat, so the app shows us online
+          if (r.status === 401) { await setStatus({ backend: 'ok', authFailed: true, lastError: 'pairing removed: re-pair' }); return { sent, reason: 'auth' }; }
+          if (!r.ok) return await fail(`ping ${r.status}`, 'error');
           break;
         }
         const res = await post(rows.map((r) => r.post));
+        trace('7 backend /ingest', { posts: rows.length, status: res.status });
         if (res.status === 401) {
           await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
           return { sent, reason: 'auth' };
