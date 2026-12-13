@@ -11,6 +11,9 @@ dependencies = [
   "httpx>=0.27",
   "anthropic>=0.40",
   "keyring>=25",
+  "yt-dlp[default]>=2026.12.12",
+  "faster-whisper>=1.2.1",
+  "av>=11,<19",  # 19 dropped an argument faster-whisper 1.2.1 passes, so no audio decodes
 ]
 
 [dependency-groups]

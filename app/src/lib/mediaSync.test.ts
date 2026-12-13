@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { MediaSettings, MediaView } from '../data/types';
 import { mediaSync } from './mediaSync.ts';
 
-const settings: MediaSettings = { images: true, reader: 'tesseract', max_ai_images_per_hour: 30, blocked_authors: [] };
+const settings: MediaSettings = { images: true, reader: 'tesseract', captions: true, speech: true, cookie_browser: 'none', max_ai_images_per_hour: 30, blocked_authors: [] };
 
 function server(delays: number[] = []) {
   let stored = settings;

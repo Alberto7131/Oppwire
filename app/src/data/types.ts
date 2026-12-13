@@ -22,6 +22,10 @@ export interface Post {
   /** Text the backend read from the post's images. */
   mediaText?: string;
   mediaStatus?: 'done' | 'failed' | 'skipped' | null;
+  /** Text the backend read from the post's video. */
+  videoText?: string;
+  videoSource?: 'captions' | 'speech' | null;
+  videoStatus?: 'done' | 'failed' | 'skipped' | null;
   classifier: { provider: string; model: string | null; confidence: number | null; matched: string[]; boosts: string[] } | null;
   error: string | null;
 }
@@ -86,12 +90,15 @@ export interface LlmTestResult {
 
 export type MediaReader = 'tesseract' | 'ai' | 'tesseract_then_ai';
 
-export interface MediaSettings { images: boolean; reader: MediaReader; max_ai_images_per_hour: number; blocked_authors: string[] }
+export type CookieBrowser = 'none' | 'chrome' | 'firefox' | 'safari' | 'edge' | 'brave';
+
+export interface MediaSettings { images: boolean; reader: MediaReader; captions: boolean; speech: boolean; cookie_browser: CookieBrowser; max_ai_images_per_hour: number; blocked_authors: string[] }
 
 export interface MediaView {
   settings: MediaSettings;
-  tools: { tesseract: boolean };
+  tools: { tesseract: boolean; yt_dlp: boolean; whisper: boolean };
   /** The chosen AI provider can read images. */
   ai_reading: boolean;
   last_error: string | null;
+  last_video_error: string | null;
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { JSDOM } from 'jsdom';
 import { extractorForHost, extractors } from '../extractors/index.js';
 import { activityTime } from '../extractors/linkedin.js';
 import { loadFixture } from './helpers.js';
@@ -52,18 +53,28 @@ test('linkedin: activityTime rejects ids that do not decode to a plausible date'
 });
 
 test('instagram: caption is longest non-header text, avatar excluded, sponsored skipped', () => {
-  const [a, reel, sponsored] = parseAll('instagram', 'feed.html', 'https://www.instagram.com/');
+  const [a, reel, clip, sponsored] = parseAll('instagram', 'feed.html', 'https://www.instagram.com/');
   assert.equal(sponsored, null);
   assert.equal(a.native_id, 'CxYz123_ab');
   assert.equal(a.author, 'maker.studio');
   assert.equal(a.author_url, 'https://www.instagram.com/maker.studio/');
   assert.match(a.text, /^New workshop on ceramics/);
   assert.equal(a.posted_at, '2026-12-09T18:00:00.000Z');
-  assert.deepEqual(a.media, [{ type: 'image', url: 'https://scontent.cdninstagram.com/post.jpg' }]);
+  assert.deepEqual(a.media, [{ type: 'image', url: 'https://scontent.cdninstagram.com/v/t51.82787-15/post.jpg' }]);
   assert.equal(a.url, 'https://www.instagram.com/p/CxYz123_ab/');
   assert.equal(reel.native_id, 'Reel9_-x');
   assert.equal(reel.text, 'Short reel caption');
+  assert.equal(reel.author, 'reel.guy');
+  assert.deepEqual(reel.media.at(-1), { type: 'video', url: 'https://www.instagram.com/reel/Reel9_-x/' });
+  assert.deepEqual(clip.media, [{ type: 'video', url: 'https://scontent.cdninstagram.com/v/t51.71878-15/poster.jpg' }]);
   assert.equal(reel.posted_at, null);
+});
+
+test('linkedin: a video post is flagged, even one with no text', () => {
+  const dom = new JSDOM('<div data-urn="urn:li:activity:7300000000000000000"><video src="blob:x"></video></div>', { url: 'https://www.linkedin.com/feed/' });
+  const ex = extractors.linkedin;
+  const [post] = ex.findPostNodes(dom.window.document).map((n) => ex.parse(n));
+  assert.deepEqual(post.media, [{ type: 'video', url: 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000000/' }]);
 });
 
 test('youtube: watch and shorts ids, ad card skipped', () => {

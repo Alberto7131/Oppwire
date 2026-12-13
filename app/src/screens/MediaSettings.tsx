@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import * as backend from '../data/backend';
 import { useStore } from '../data/store';
-import type { MediaReader, MediaSettings as Settings, MediaView } from '../data/types';
-import { Banner, RadioGroup, Slider, StatusPill, Switch } from '../ui';
+import type { CookieBrowser, MediaReader, MediaSettings as Settings, MediaView } from '../data/types';
+import { Banner, RadioGroup, Select, Slider, StatusPill, Switch } from '../ui';
+
+const BROWSERS = [
+  { value: 'none', label: 'Off' }, { value: 'chrome', label: 'Chrome' }, { value: 'firefox', label: 'Firefox' },
+  { value: 'safari', label: 'Safari' }, { value: 'edge', label: 'Edge' }, { value: 'brave', label: 'Brave' },
+];
 
 const MOCK: MediaView = {
-  settings: { images: true, reader: 'tesseract', max_ai_images_per_hour: 30, blocked_authors: [] },
-  tools: { tesseract: true }, ai_reading: false, last_error: null,
+  settings: { images: true, reader: 'tesseract', captions: true, speech: true, cookie_browser: 'none', max_ai_images_per_hour: 30, blocked_authors: [] },
+  tools: { tesseract: true, yt_dlp: true, whisper: true }, ai_reading: false, last_error: null, last_video_error: null,
 };
 
 /** Changes save as they are made. `cloud` is whether the provider in use runs off this machine. */
@@ -58,6 +63,20 @@ export function MediaSettings({ cloud }: { cloud: boolean }) {
             {usesAi && !view.ai_reading ? <Banner tone="warn" title="This provider cannot read images.">Tesseract is used instead.</Banner> : null}
             {usesAi && view.ai_reading && cloud ? <Banner tone="info" icon="info">With cloud providers, images are sent to that provider.</Banner> : null}
             {view.last_error ? <Banner tone="warn" title="Last image problem.">{view.last_error}</Banner> : null}
+          </>
+        ) : null}
+        <Switch label="Read YouTube captions" checked={settings.captions} onChange={(captions) => set({ captions })} />
+        <Switch label="Transcribe speech in videos" checked={settings.speech} onChange={(speech) => set({ speech })} />
+        {settings.speech ? <p className="body-sm screen__sub">Runs on this machine and can be slow. The speech model is downloaded the first time.</p> : null}
+        {settings.captions || settings.speech ? (
+          <>
+            <div className="rowflex">
+              <Select label="Browser cookies" options={BROWSERS} selected={[settings.cookie_browser]} onChange={([v]) => set({ cookie_browser: v as CookieBrowser })} />
+              <StatusPill status={view.tools.yt_dlp ? 'ok' : 'offline'}>{view.tools.yt_dlp ? 'yt-dlp found' : 'yt-dlp is missing'}</StatusPill>
+              <StatusPill status={view.tools.whisper ? 'ok' : 'offline'}>{view.tools.whisper ? 'faster-whisper found' : 'faster-whisper is missing'}</StatusPill>
+            </div>
+            {settings.cookie_browser === 'none' ? null : <Banner tone="warn" title="The platform may flag your account.">Your browser's login is used only to retry a video that needs it. Oppwire does not store the cookies.</Banner>}
+            {view.last_video_error ? <Banner tone="warn" title="Last video problem.">{view.last_video_error}</Banner> : null}
           </>
         ) : null}
       </div>

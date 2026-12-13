@@ -37,6 +37,13 @@ WAIT_SECONDS = 60
 _PROMO = re.compile(r"\b(giveaway|follow (me|for)|like and subscribe|use code|% off|promo|sponsored)\b")
 
 
+def is_spam(p: Post, media: MediaSettings, llm: LLMSettings) -> bool:
+    text = p.text.lower()
+    return (p.author.lower() in {a.lower() for a in media.blocked_authors}
+            or any(w.strip().lower() in text for w in llm.prefs.avoid if w.strip())
+            or bool(_PROMO.search(text)))
+
+
 class _Wait(Exception):
     """The reader is unavailable for now."""
 
@@ -78,7 +85,7 @@ class MediaWorker:
         exe = self.find() if posts else None
         finished, error, waiting, answered, refused = 0, closed if self.deferred else None, False, False, []
         for post in posts:
-            if self._skip(post, media, llm):
+            if not _images(post) or is_spam(post, media, llm):
                 await self._db(self._save, post.id, "skipped")
                 finished += 1
                 continue
@@ -210,14 +217,6 @@ class MediaWorker:
                 if len(out) == BATCH:
                     break
         return out
-
-    @staticmethod
-    def _skip(p: Post, media: MediaSettings, llm: LLMSettings) -> bool:
-        text = p.text.lower()
-        return (not _images(p)
-                or p.author.lower() in {a.lower() for a in media.blocked_authors}
-                or any(w.strip().lower() in text for w in llm.prefs.avoid if w.strip())
-                or bool(_PROMO.search(text)))
 
     @staticmethod
     def _save(db, post_id: str, status: str, text: str | None = None) -> None:

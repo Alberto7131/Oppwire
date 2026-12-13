@@ -45,9 +45,12 @@ def save_settings(db: Session, s: LLMSettings) -> None:
 
 def _view(p: Post) -> PostView:
     text = p.text
-    if p.media_text:  # the caption is cut so that a long one cannot push the image text past what providers are sent
-        tail = f"\n[From image]\n{p.media_text}"
-        text = p.text[:min(2000, MAX_POST_CHARS - len(tail))] + tail
+    if p.media_text or p.video_text:  # the caption is cut so that a long one cannot push this text past what providers are sent
+        image = f"\n[From image]\n{p.media_text}" if p.media_text else ""
+        # shortcut: only the start of a long transcript is classified, summarise it first if late deadlines get missed
+        video = f"\n[From video]\n{p.video_text}" if p.video_text else ""
+        head = p.text[:min(2000, MAX_POST_CHARS - len(image) - min(len(video), 1000))]
+        text = (head + image + video)[:MAX_POST_CHARS]
     return PostView(id=p.id, source=p.source, author=p.author, text=text, posted_at=p.posted_at)
 
 
@@ -84,7 +87,7 @@ def select_batch(db: Session, s: LLMSettings) -> list[Post]:
     seen = aliased(Classification)
     judged = (select(seen.id).where(seen.post_id == Post.id, seen.provider != "builtin", seen.error.is_(None))
               .correlate(Post).exists())
-    reread = and_(Post.media_text != "", judged)  # otherwise the built-in result would silently replace the provider's
+    reread = and_(or_(Post.media_text != "", Post.video_text != ""), judged)  # otherwise the built-in result would silently replace the provider's
     stmt = (select(Post).join(cur, and_(cur.post_id == Post.id, cur.is_current.is_(True)))
             .where(cur.provider == "builtin", or_(cur.priority >= s.priority_threshold, cur.confidence < s.confidence_threshold, reread),
                    attempts < MAX_ATTEMPTS)

@@ -23,7 +23,7 @@ export function detailPost(p: Post, f: PostFlags = {}): DetailPost {
   return {
     source: p.source, author: p.author, seenAgo: relAgo(p.seenAt), title: p.title, summary: p.summary, category: p.category, priority: p.priority,
     daysLeft: d?.daysLeft, hoursLeft: d?.hoursLeft, deadlineVerb: p.deadlineVerb, saved: !!f.saved, date: p.deadline ? absDate(p.deadline) : undefined,
-    original: p.text, mediaText: p.mediaText || undefined, mediaFailed: p.mediaStatus === 'failed', media: p.media.length ? p.media : undefined, notes: f.notes,
+    original: p.text, mediaText: p.mediaText || undefined, mediaFailed: p.mediaStatus === 'failed', videoText: p.videoText || undefined, videoFrom: p.videoSource ?? undefined, videoFailed: p.videoStatus === 'failed', media: p.media.length ? p.media : undefined, notes: f.notes,
     why: c ? { matched: c.matched, boosts: c.boosts, classifier: c.provider === 'builtin' ? 'in-house classifier' : c.provider, model: c.model ?? undefined, confidence: c.confidence ?? undefined } : undefined,
   };
 }

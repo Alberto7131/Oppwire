@@ -21,6 +21,8 @@ export function DetailPanel({ post, defaultTab = 'summary', overlay, onClose, on
         {(post.original ?? '').split('\n').map((l, i) => <p key={i}>{l}</p>)}
         {post.mediaText ? <><h3 className="overline">From image</h3>{post.mediaText.split('\n').map((l, i) => <p key={i}>{l}</p>)}</> : null}
         {post.mediaFailed ? <p>Couldn't read the image.</p> : null}
+        {post.videoText ? <><h3 className="overline">{post.videoFrom === 'captions' ? 'From captions' : 'From speech'}</h3>{post.videoText.split('\n').map((l, i) => <p key={i}>{l}</p>)}</> : null}
+        {post.videoFailed ? <p>Couldn't read the video.</p> : null}
         {post.media ? <MediaStrip items={post.media} more={post.moreMedia} /> : null}
       </div>
     );

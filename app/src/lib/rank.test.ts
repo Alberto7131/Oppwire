@@ -51,6 +51,10 @@ test('interestsFrom merges the four lists, drops blanks and duplicates, keywords
   assert.equal(interestsFrom({ ...base, topics: Array.from({ length: 30 }, (_, i) => `t${i}`) }).length, 20);
 });
 
+test('boost rules search the text read from videos', () => {
+  assert.equal(matchesRule({ ...post, videoText: 'Venue: T-Hub' }, 't-hub', now), true);
+});
+
 test('boost rules search the text read from images', () => {
   assert.equal(matchesRule({ ...post, mediaText: 'Venue: T-Hub' }, 't-hub', now), true);
 });

@@ -25,6 +25,11 @@ class Post(Base):
     media_status: Mapped[str | None] = mapped_column(String(16))  # None (unread) | done | failed | skipped
     media_error: Mapped[str | None] = mapped_column(Text)
     media_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    video_text: Mapped[str | None] = mapped_column(Text)
+    video_source: Mapped[str | None] = mapped_column(String(16))  # captions | speech
+    video_status: Mapped[str | None] = mapped_column(String(16))  # None (unread) | done | failed | skipped
+    video_error: Mapped[str | None] = mapped_column(Text)
+    video_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     url: Mapped[str | None] = mapped_column(String(2048))
     posted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

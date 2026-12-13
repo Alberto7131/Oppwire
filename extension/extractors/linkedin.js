@@ -16,15 +16,20 @@ export const extractor = {
     const m = urn.match(new RegExp(selectors.urnPattern));
     if (!m) return null;
     const text = readText(first(node, selectors.text));
-    if (!text && !first(node, selectors.image)) return null; // nothing hydrated yet
+    const video = first(node, selectors.video);
+    if (!text && !video && !first(node, selectors.image)) return null; // nothing hydrated yet
+    const url = `https://www.linkedin.com/feed/update/${urn}/`;
     const authorLink = first(node, selectors.authorLink);
     return makePost(extractor, {
       native_id: m[1],
       author: readText(first(node, selectors.author)),
       author_url: abs(authorLink?.getAttribute('href'), node),
       text,
-      media: [...node.querySelectorAll(selectors.image)].map((i) => ({ type: 'image', url: abs(i.getAttribute('src'), node) })).filter((x) => x.url),
-      url: `https://www.linkedin.com/feed/update/${urn}/`,
+      media: [
+        ...[...node.querySelectorAll(selectors.image)].map((i) => ({ type: 'image', url: abs(i.getAttribute('src'), node) })),
+        ...(video ? [{ type: 'video', url: abs(video.getAttribute('poster'), node) ?? url }] : []),
+      ].filter((x) => x.url),
+      url,
       posted_at: activityTime(m[1]),
     });
   },

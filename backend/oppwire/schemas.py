@@ -112,6 +112,9 @@ class PostOut(BaseModel):
     media: list
     media_text: str | None
     media_status: str | None
+    video_text: str | None
+    video_source: str | None
+    video_status: str | None
     url: str | None
     posted_at: datetime | None
     seen_at: datetime

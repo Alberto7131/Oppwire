@@ -10,13 +10,15 @@ def test_requires_admin(client, dev):
 
 def test_defaults(client, admin):
     body = client.get("/admin/settings/media", headers=admin).json()
-    assert body["settings"] == {"images": True, "reader": "tesseract", "max_ai_images_per_hour": 30, "blocked_authors": []}
+    assert body["settings"] == {"images": True, "reader": "tesseract", "max_ai_images_per_hour": 30, "blocked_authors": [],
+                                "captions": True, "speech": True, "cookie_browser": "none"}
     assert isinstance(body["tools"]["tesseract"], bool)
     assert body["ai_reading"] is False and body["last_error"] is None
 
 
 def test_put_round_trips(client, admin):
-    new = {"images": False, "reader": "tesseract_then_ai", "max_ai_images_per_hour": 5, "blocked_authors": ["spam.co"]}
+    new = {"images": False, "reader": "tesseract_then_ai", "max_ai_images_per_hour": 5, "blocked_authors": ["spam.co"],
+           "captions": False, "speech": False, "cookie_browser": "firefox"}
     assert client.put("/admin/settings/media", json=new, headers=admin).json()["settings"] == new
     assert client.get("/admin/settings/media", headers=admin).json()["settings"] == new
 

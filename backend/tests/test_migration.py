@@ -69,3 +69,20 @@ def test_0003_downgrade_keeps_classifications(tmp_path):
     with engine.connect() as c:
         assert c.execute(sa.text("SELECT count(*) FROM classifications")).scalar() == 1
         assert "media_text" not in {col["name"] for col in sa.inspect(c).get_columns("posts")}
+
+
+def test_0004_adds_video_columns_and_downgrades(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'm.db'}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "oppwire" / "migrations"))
+
+    def run(rev, step=command.upgrade):
+        with engine.begin() as c:
+            cfg.attributes["connection"] = c
+            step(cfg, rev)
+
+    run("head")
+    columns = {col["name"] for col in sa.inspect(engine).get_columns("posts")}
+    assert {"video_text", "video_source", "video_status", "video_error", "video_attempts"} <= columns
+    run("0003", command.downgrade)
+    assert "video_text" not in {col["name"] for col in sa.inspect(engine).get_columns("posts")}

@@ -40,6 +40,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 - One-time pairing code to link the extension to the desktop app; devices can be revoked
 - Local backend (FastAPI + SQLite) that ingests posts and classifies them as opportunity, event, concept, news or noise, with a priority from 1 to 5
 - Reads the text in post images with Tesseract (install it yourself, `brew install tesseract` on macOS) or your AI provider, then classifies the post with it
+- Reads video posts: YouTube captions, otherwise speech transcribed on your machine with faster-whisper (videos up to 15 minutes; the model is downloaded on first use)
 - Pluggable classifier: off, built-in rules, Claude Code CLI, Anthropic API, OpenAI-compatible API or Ollama. API keys are kept in the OS keychain
 - Tauri desktop app (React + Vite) with Today, Feed, Calendar, Sources, AI Settings and Preferences screens, a command palette and keyboard shortcuts
 
@@ -57,7 +58,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 
 ## How it works (planned)
 
-This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text reading is built, but video captions, speech transcription and the local-model engine are not yet.
+This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text, YouTube captions and speech transcription are built, but the local-model engine and on-screen text from video frames are not.
 
 ```mermaid
 flowchart LR
@@ -147,7 +148,7 @@ Build order:
 - [x] Collectors: browser extension for YouTube, Instagram, LinkedIn, X
 - [x] Pluggable LLM classification with a built-in fallback
 - [x] Connect the UI screens to real data
-- [ ] Media pipeline
+- [x] Media pipeline: image text, YouTube captions, video speech
 - [ ] Own classifier and feedback loop
 - [ ] Packaging polish: code signing, auto-update, installers for more platforms
 

@@ -12,6 +12,8 @@ const BACKOFF_MAX_MS = 15 * 60_000;
 
 // The extractor version is part of the key: bumping it after a selector fix lets already-seen posts flow again.
 export const seenKey = (p) => `${p.source}:${p.native_id}:${p.extractor_version}`;
+// A player can load after the post was first scanned: finding it then has to get the post through once more.
+const videoKey = (p) => (p.media?.some((m) => m.type === 'video') ? `${seenKey(p)}:video` : null);
 
 export async function enqueue(posts, { now = Date.now, seenCap = SEEN_CAP, queueCap = QUEUE_CAP } = {}) {
   return withDb(async (db) => {
@@ -20,9 +22,10 @@ export async function enqueue(posts, { now = Date.now, seenCap = SEEN_CAP, queue
     const seen = tx.objectStore('seen');
     let added = 0;
     for (const p of posts) {
-      const key = seenKey(p);
-      if (await req(seen.get(key))) continue;
-      seen.put({ key, ts: now() });
+      const video = videoKey(p);
+      if (await req(seen.get(video ?? seenKey(p)))) continue;
+      seen.put({ key: seenKey(p), ts: now() });
+      if (video) seen.put({ key: video, ts: now() });
       queue.add(p);
       added++;
     }

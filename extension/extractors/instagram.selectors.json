@@ -2,9 +2,10 @@
   "postNode": "article",
   "permalink": "a[href*='/p/'], a[href*='/reel/']",
   "permalinkPattern": "/(?:p|reel)/([\\w-]+)",
-  "header": "header",
-  "authorLink": "header a[href^='/']",
+  "authorLink": "a[href^='/']",
+  "profilePattern": "^/[\\w.]+/(\\?.*)?$",
   "caption": "h1, span[dir='auto']",
   "time": "time[datetime]",
-  "image": "img[src^='https://']"
+  "video": "video",
+  "image": "img[src^='https://']:not([src*='-19/'])"
 }

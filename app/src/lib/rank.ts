@@ -20,7 +20,7 @@ function matchesClause(p: Post, clause: string, now: number): boolean {
   }
   // Posts carry no location field, so "location is X" looks for X in the post, like a plain phrase.
   const needle = field ? field[2] : clause;
-  return [p.text, p.mediaText ?? '', p.location ?? '', ...p.tags].some((s) => s.toLowerCase().includes(needle));
+  return [p.text, p.mediaText ?? '', p.videoText ?? '', p.location ?? '', ...p.tags].some((s) => s.toLowerCase().includes(needle));
 }
 
 // shortcut: "and" always joins clauses, so a phrase containing it needs both halves. Add quoting if that bites.

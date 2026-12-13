@@ -53,6 +53,7 @@ async function api<T>(path: string, init: { method?: string; body?: unknown } = 
 interface RawPost {
   id: string; source: Post['source']; author: string; text: string; url: string | null; seen_at: string; media: { type: string }[];
   media_text: string | null; media_status: Post['mediaStatus'];
+  video_text: string | null; video_source: Post['videoSource']; video_status: Post['videoStatus'];
   classification: null | { provider: string; model: string | null; summary: string; category: Post['category']; priority: number; deadline: string | null; tags: string[]; confidence: number | null; error: string | null };
 }
 
@@ -69,6 +70,7 @@ function toPost(r: RawPost): Post {
     classifier: c ? { provider: c.provider, model: c.model, confidence: c.confidence == null ? null : Math.round(c.confidence * 100), matched: c.tags, boosts: [] } : null,
     error: r.classification?.error ?? null,
     mediaText: r.media_text ?? undefined, mediaStatus: r.media_status,
+    videoText: r.video_text ?? undefined, videoSource: r.video_source, videoStatus: r.video_status,
   };
 }
 

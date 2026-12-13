@@ -38,6 +38,13 @@ describe('enqueue', () => {
     assert.equal(await enqueue([mkPost(1, { extractor_version: '2' })]), 1);
   });
 
+  test('a post that turns out to have video is sent again, once', async () => {
+    await enqueue([mkPost(1)]);
+    const video = mkPost(1, { media: [{ type: 'video', url: 'https://x.com/v' }] });
+    assert.equal(await enqueue([video]), 1);
+    assert.equal(await enqueue([video, mkPost(1)]), 0);
+  });
+
   test('seen store is capped, evicting the oldest in chunks', async () => {
     mock.timers.enable({ apis: ['Date'], now: 1000 });
     for (let i = 0; i < 30; i++) { mock.timers.tick(1); await enqueue([mkPost(i)], { seenCap: 20, queueCap: 1000 }); }

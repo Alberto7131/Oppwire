@@ -16,6 +16,7 @@ from .db import make_engine, make_session_factory, run_migrations
 from .deps import FailureLimiter
 from .llm.secrets_store import SecretStore
 from .llm.worker import Worker
+from .media.video_worker import VideoWorker
 from .media.worker import MediaWorker
 from .routes import admin, ingest, llm_admin, media_admin, pairing
 
@@ -31,10 +32,11 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     session_factory = make_session_factory(engine)
     worker = Worker(session_factory, secrets)
     media_worker = MediaWorker(session_factory, secrets)
+    video_worker = VideoWorker(session_factory)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        loops = (worker, media_worker) if config.run_worker else ()
+        loops = (worker, media_worker, video_worker) if config.run_worker else ()
         tasks = [asyncio.create_task(w.run_forever()) for w in loops]
         try:
             yield
@@ -52,6 +54,7 @@ def create_app(config: Config, admin_token: str, secrets: SecretStore | None = N
     app.state.secrets = secrets
     app.state.worker = worker
     app.state.media_worker = media_worker
+    app.state.video_worker = video_worker
     app.state.pair_limiter = FailureLimiter(limit=5, window=60)
 
     # Added last = outermost: host check runs before anything else (DNS-rebinding guard).
