@@ -13,6 +13,7 @@ from ..llm.base import PostView, ProviderError, UserPrefs
 from ..llm.registry import LLMSettings, build_provider
 from ..llm.secrets_store import KEYED_PROVIDERS, SecretStore, SecretStoreError
 from ..llm.worker import load_settings, reclassify, save_settings
+from ..media.settings import reopen_skipped
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
@@ -38,6 +39,8 @@ def get_llm_settings(request: Request, db: Session = Depends(get_db)):
 
 @router.put("/settings/llm")
 def put_llm_settings(body: LLMSettings, request: Request, db: Session = Depends(get_db)):
+    if body.prefs.avoid != load_settings(db).prefs.avoid:  # media reading skips on these words
+        reopen_skipped(db)
     save_settings(db, body)
     request.app.state.worker.paused_until = 0  # a settings change should take effect now, not after a backoff
     request.app.state.media_worker.paused_until = 0

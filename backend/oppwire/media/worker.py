@@ -54,6 +54,7 @@ class MediaWorker:
         self.pause_reason = ""
         self.last_error: str | None = None
         self.waiting = False
+        self.deferred: set[str] = set()  # need the provider; left alone while it cannot be asked
 
     def status(self) -> dict:
         return {"last_error": self.last_error}
@@ -70,10 +71,12 @@ class MediaWorker:
         if not media.images:
             self.last_error, self.waiting = None, False
             return 0
-        posts = await self._db(self._candidates)
+        fallback = media.reader == "tesseract_then_ai"
+        closed = self._limit(media) if fallback else None
+        posts = await self._db(self._candidates, self.deferred if closed else set())
         provider, unavailable = await self._provider(media, llm) if posts else (None, None)
         exe = self.find() if posts else None
-        finished, error, waiting, answered, refused = 0, None, False, False, []
+        finished, error, waiting, answered, refused = 0, closed if self.deferred else None, False, False, []
         for post in posts:
             if self._skip(post, media, llm):
                 await self._db(self._save, post.id, "skipped")
@@ -82,15 +85,19 @@ class MediaWorker:
             if blocked := self._blocked(media, provider, unavailable, exe):
                 error, waiting = blocked, True
                 break
-            texts, failure, by_provider = [], None, False
+            texts, failure, by_provider, defer = [], None, False, False
             for url in _images(post):
                 try:
                     data, mime = await self.fetch(url)
-                    text, used_ai = await self._read(data, mime, media, provider, exe)
+                    text, used_ai = await self._read(data, mime, media, provider, unavailable, exe)
                     texts.append(text)
                     answered = answered or used_ai
                 except _Wait as e:
-                    error, waiting = str(e), True
+                    error = str(e)
+                    if fallback:  # only this post needs the provider: carry on with the others
+                        defer = True
+                    else:
+                        waiting = True
                     break
                 except MediaError as e:
                     failure = str(e)
@@ -98,9 +105,12 @@ class MediaWorker:
                     failure, by_provider = str(e), True
                 except Exception as e:  # one odd post must not stall the queue
                     failure = f"unexpected error ({type(e).__name__})"
-            if texts:  # keep what was read, even if the reader ran out part way
+            if defer and not any(texts):
+                self.deferred.add(post.id)
+            elif texts:  # keep what was read, even if the reader ran out part way
                 await self._db(self._save, post.id, "done", "\n".join(t for t in texts if t)[:MAX_TEXT])
                 finished += 1
+                self.deferred.discard(post.id)
             elif not waiting:
                 error = failure
                 if by_provider:
@@ -116,8 +126,11 @@ class MediaWorker:
             for post_id, message in refused:
                 finished += await self._db(self._fail, post_id, message)
         elif refused:
-            self.pause_reason = refused[-1][1]
-            self.paused_until, waiting = self.clock() + PAUSE_SECONDS, True
+            self._pause(refused[-1][1])
+            if fallback:
+                self.deferred.update(post_id for post_id, _ in refused)
+            else:
+                waiting = True
         self.last_error, self.waiting = error, waiting
         return finished
 
@@ -130,6 +143,9 @@ class MediaWorker:
         except ProviderError as e:
             return None, str(e)
         return (provider, None) if hasattr(provider, "read_image") else (None, None)
+
+    def _pause(self, reason: str, seconds: float = PAUSE_SECONDS) -> None:
+        self.pause_reason, self.paused_until = reason, self.clock() + seconds
 
     def _limit(self, media: MediaSettings) -> str | None:
         """Why the provider may not be asked right now."""
@@ -150,19 +166,24 @@ class MediaWorker:
                 return self._limit(media)
         return None if exe else "Tesseract is not installed."
 
-    async def _read(self, data: bytes, mime: str, media: MediaSettings, provider, exe: str | None) -> tuple[str, bool]:
+    async def _read(self, data: bytes, mime: str, media: MediaSettings, provider, unavailable: str | None,
+                    exe: str | None) -> tuple[str, bool]:
         """Returns (text, whether the provider produced it)."""
         if media.reader == "ai" and provider:
             return await self._ask(provider, data, mime, media), True
         text, conf = await self.ocr(data, exe)
         if conf < MIN_CONF:  # mostly guesses, such as a script Tesseract has no data for
             text = ""
-        if media.reader == "tesseract_then_ai" and provider and not readable(text, conf):
-            try:
-                if reply := await self._ask(provider, data, mime, media):
-                    return reply, True
-            except (_Wait, ProviderError):
-                pass
+        if media.reader == "tesseract_then_ai" and not readable(text, conf):
+            if provider:
+                try:
+                    return await self._ask(provider, data, mime, media) or text, True
+                except (_Wait, ProviderError):
+                    if not text:  # nothing to keep, so try again later
+                        raise
+            elif unavailable and not text:
+                self._pause(unavailable)
+                raise _Wait(unavailable)
         return text, False
 
     async def _ask(self, provider, data: bytes, mime: str, media: MediaSettings) -> str:
@@ -172,12 +193,11 @@ class MediaWorker:
         try:
             return await provider.read_image(data, mime)
         except (RateLimited, NotAuthenticated, NotConfigured) as e:
-            self.pause_reason = str(e)
-            self.paused_until = self.clock() + max(getattr(e, "retry_after", None) or 0, PAUSE_SECONDS)
-            raise _Wait(self.pause_reason) from None
+            self._pause(str(e), max(getattr(e, "retry_after", None) or 0, PAUSE_SECONDS))
+            raise _Wait(str(e)) from None
 
     @staticmethod
-    def _candidates(db) -> list[Post]:
+    def _candidates(db, exclude: set[str]) -> list[Post]:
         stmt = (select(Post)
                 .join(Classification, and_(Classification.post_id == Post.id, Classification.is_current.is_(True)))
                 .where(Post.media_status.is_(None), Post.ingested_at >= utcnow() - MAX_AGE)
@@ -185,7 +205,7 @@ class MediaWorker:
         # Posts without media are most of the table, so they are filtered here without being marked.
         out = []
         for p in db.scalars(stmt):
-            if p.media:
+            if p.media and p.id not in exclude:
                 out.append(p)
                 if len(out) == BATCH:
                     break

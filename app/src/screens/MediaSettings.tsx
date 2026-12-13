@@ -14,7 +14,7 @@ export function MediaSettings({ cloud }: { cloud: boolean }) {
   const { mode, toast } = useStore();
   const [view, setView] = useState<MediaView | null>(mode === 'live' ? null : MOCK);
   const [error, setError] = useState<string | null>(null);
-  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(0);
 
   useEffect(() => {
     if (mode !== 'live') return;
@@ -26,13 +26,12 @@ export function MediaSettings({ cloud }: { cloud: boolean }) {
 
   const { settings } = view;
   const set = (patch: Partial<Settings>) => {
-    const next = { ...settings, ...patch };
-    setView({ ...view, settings: next });
+    setView((v) => v && { ...v, settings: { ...v.settings, ...patch } });
     if (mode !== 'live') return;
-    clearTimeout(pending.current); // a dragged slider saves once, when it settles
-    pending.current = setTimeout(() => {
-      backend.putMedia(next).then(setView).catch((e: Error) => toast({ title: 'Could not save', body: e.message, tone: 'error' }));
-    }, 300);
+    const mine = ++latest.current; // an earlier reply must not undo a later choice
+    backend.updateMedia(patch)
+      .then((v) => { if (mine === latest.current) setView(v); })
+      .catch((e: Error) => toast({ title: 'Could not save', body: e.message, tone: 'error' }));
   };
   const usesAi = settings.reader !== 'tesseract';
 

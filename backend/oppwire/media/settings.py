@@ -21,12 +21,18 @@ def load_media_settings(db: Session) -> MediaSettings:
     return MediaSettings.model_validate(row.value) if row else MediaSettings()
 
 
+def reopen_skipped(db: Session) -> None:
+    """For when a skip rule changes. The caller commits."""
+    db.execute(update(Post).where(Post.media_status == "skipped").values(media_status=None))
+
+
 def save_media_settings(db: Session, s: MediaSettings) -> None:
+    if s.blocked_authors != load_media_settings(db).blocked_authors:
+        reopen_skipped(db)
     value = s.model_dump(mode="json")
     row = db.get(Setting, "media")
     if row:
         row.value = value
     else:
         db.add(Setting(key="media", value=value))
-    db.execute(update(Post).where(Post.media_status == "skipped").values(media_status=None))  # the skip rules may have changed
     db.commit()

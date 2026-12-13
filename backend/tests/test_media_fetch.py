@@ -13,6 +13,8 @@ URL = "https://pbs.twimg.com/media/a.jpg"
     ("http://pbs.twimg.com/a.jpg", False), ("https://evilcdninstagram.com/a.jpg", False),
     ("https://pbs.twimg.com.evil.test/a.jpg", False), ("https://127.0.0.1/a.jpg", False),
     ("https://pbs.twimg.com@evil.test/a.jpg", False), ("https://[::1", False),
+    ("https://pbs.twimg.com:443/a.jpg", True), ("https://pbs.twimg.com:8443/a.jpg", False),
+    ("https://pbs.twimg.com:99999/a.jpg", False), ("https://pbs.twimg.com:abc/a.jpg", False),
 ])
 def test_allowed(url, ok):
     assert allowed(url) is ok

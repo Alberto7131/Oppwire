@@ -1,7 +1,8 @@
 // Talks to the local Python backend. The Rust shell captures the one-time admin token and hands (port, token) over `backend_info`.
 import { invoke } from '@tauri-apps/api/core';
-import type { LlmSettings, LlmTestResult, LlmView, MediaSettings, MediaView, PairedBrowser, Post } from './types';
+import type { LlmSettings, LlmTestResult, LlmView, MediaView, PairedBrowser, Post } from './types';
 import { relAgo } from '../lib/time';
+import { mediaSync } from '../lib/mediaSync';
 
 export const inTauri = (): boolean => '__TAURI_INTERNALS__' in window;
 
@@ -111,7 +112,8 @@ export const putSecret = (provider: string, apiKey: string) => api<null>(`/admin
 export const deleteSecret = (provider: string) => api<null>(`/admin/secrets/${provider}`, { method: 'DELETE' });
 
 // ---- media reading ----
-export const getMedia = () => api<MediaView>('/admin/settings/media');
-export const putMedia = (s: MediaSettings) => api<MediaView>('/admin/settings/media', { method: 'PUT', body: s });
+const media = mediaSync(() => api<MediaView>('/admin/settings/media'), (s) => api<MediaView>('/admin/settings/media', { method: 'PUT', body: s }));
+export const getMedia = media.read;
+export const updateMedia = media.update;
 /** The app owns the blocked-author list; the backend needs a copy so it does not read their images. */
-export const syncBlockedAuthors = async (authors: string[]) => putMedia({ ...(await getMedia()).settings, blocked_authors: authors });
+export const syncBlockedAuthors = (blocked_authors: string[]) => media.update({ blocked_authors });

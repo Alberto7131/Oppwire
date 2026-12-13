@@ -36,6 +36,9 @@ def test_readable_thresholds():
     assert not readable("!" * 40, 99)
 
 
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the fake tesseract is a shebang script")
+
+
 def _script(tmp_path, body):
     exe = tmp_path / "fake-tesseract"
     exe.write_text(f"#!{sys.executable}\n{body}")
@@ -43,6 +46,7 @@ def _script(tmp_path, body):
     return str(exe)
 
 
+@posix_only
 async def test_run_tesseract_passes_an_argument_list_and_cleans_up(tmp_path):
     log = tmp_path / "argv"
     exe = _script(tmp_path, "import sys\n"
@@ -54,6 +58,7 @@ async def test_run_tesseract_passes_an_argument_list_and_cleans_up(tmp_path):
     assert not os.path.exists(path)
 
 
+@posix_only
 async def test_run_tesseract_failure_is_a_media_error(tmp_path):
     with pytest.raises(MediaError):
         await run_tesseract(b"img", _script(tmp_path, "raise SystemExit(1)\n"))

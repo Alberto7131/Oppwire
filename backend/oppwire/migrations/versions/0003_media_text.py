@@ -20,5 +20,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Not batch mode: rebuilding posts would cascade-delete every classification.
     for name in _COLUMNS:
         op.drop_column("posts", name)

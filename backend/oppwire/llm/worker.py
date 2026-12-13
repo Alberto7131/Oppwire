@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, aliased
 from ..db import utcnow
 from ..models import Classification, Post, Setting
 from ..schemas import ClassificationOut
-from .base import NotAuthenticated, NotConfigured, PostView, ProviderError, RateLimited, UserPrefs
+from .base import MAX_POST_CHARS, NotAuthenticated, NotConfigured, PostView, ProviderError, RateLimited, UserPrefs
 from .builtin import classify_builtin
 from .registry import LLMSettings, build_provider
 from .secrets_store import SecretStore
@@ -44,8 +44,10 @@ def save_settings(db: Session, s: LLMSettings) -> None:
 
 
 def _view(p: Post) -> PostView:
-    # The caption is cut so that a long one cannot push the image text past what providers are sent.
-    text = f"{p.text[:2000]}\n[From image]\n{p.media_text}" if p.media_text else p.text
+    text = p.text
+    if p.media_text:  # the caption is cut so that a long one cannot push the image text past what providers are sent
+        tail = f"\n[From image]\n{p.media_text}"
+        text = p.text[:min(2000, MAX_POST_CHARS - len(tail))] + tail
     return PostView(id=p.id, source=p.source, author=p.author, text=text, posted_at=p.posted_at)
 
 
@@ -136,7 +138,7 @@ class Worker:
     @staticmethod
     def _unchanged(db: Session, batch: list[PostView]) -> list[PostView]:
         """Drops posts that gained image text or new content while the provider was thinking; they are sent again."""
-        return [v for v in batch if (p := db.get(Post, v.id)) is not None and _view(p).text == v.text]
+        return [v for v in batch if (p := db.get(Post, v.id)) is not None and _view(p) == v]
 
     async def run_once(self) -> dict:
         stats = {"builtin": 0, "batch": 0, "classified": 0, "errors": 0, "skipped": None}

@@ -1,5 +1,9 @@
+import pytest
+from sqlalchemy import select
+
 from conftest import EXT_ID, make_post
-from oppwire.models import Post
+from oppwire.llm.worker import reclassify
+from oppwire.models import Classification, Post
 from oppwire.schemas import post_id
 
 
@@ -120,3 +124,46 @@ def test_new_media_links_reopen_a_failed_read(client, dev, app):
     assert (row().media_status, row().media_attempts) == ("failed", 2)
     send("b")
     assert (row().media_status, row().media_attempts, row().media_error) == (None, 0, None)
+
+
+def _img(name, sig="1"):
+    return {"type": "image", "url": f"https://pbs.twimg.com/{name}.jpg?sig={sig}"}
+
+
+def _read_post(client, dev, app, status="done", **post):
+    client.post("/ingest", json={"posts": [make_post(1, **post)]}, headers=dev)
+    with app.state.session_factory() as s:
+        p = s.get(Post, post_id("x", "1"))
+        p.media_status, p.media_text = status, "old image text" if status == "done" else None
+        s.commit()
+
+
+def _row(app):
+    with app.state.session_factory() as s:
+        return s.get(Post, post_id("x", "1"))
+
+
+@pytest.mark.parametrize("change", [{"text": "a real caption now"}, {"author": "bob"}])
+def test_skipped_post_is_reopened_when_caption_or_author_changes(client, dev, app, change):
+    _read_post(client, dev, app, status="skipped")
+    client.post("/ingest", json={"posts": [make_post(1, **change)]}, headers=dev)
+    assert _row(app).media_status is None
+
+
+def test_new_image_invalidates_the_old_image_text(client, dev, app):
+    _read_post(client, dev, app, media=[_img("a")])
+    with app.state.session_factory() as s:
+        reclassify(s, None, post_id("x", "1"))  # classified with the old image text
+    client.post("/ingest", json={"posts": [make_post(1, media=[_img("b")])]}, headers=dev)
+    assert (_row(app).media_status, _row(app).media_text) == (None, None)
+    with app.state.session_factory() as s:
+        current = s.scalars(select(Classification).where(Classification.is_current.is_(True))).one()
+    assert "old image text" not in current.summary
+
+
+@pytest.mark.parametrize("media", [[_img("a", sig="2"), _img("b", sig="2")], [_img("a")], []],
+                         ids=["new-signatures", "one-not-loaded", "none-loaded"])
+def test_same_images_seen_again_are_not_read_twice(client, dev, app, media):
+    _read_post(client, dev, app, media=[_img("a"), _img("b")])
+    client.post("/ingest", json={"posts": [make_post(1, media=media)]}, headers=dev)
+    assert (_row(app).media_status, _row(app).media_text) == ("done", "old image text")

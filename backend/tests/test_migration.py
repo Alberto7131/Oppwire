@@ -45,4 +45,27 @@ def test_0003_adds_media_columns_and_keeps_posts(tmp_path):
                           "VALUES ('p1', 'x', '1', 'a', 'hello', '[]', '2026-01-01', '1', '2026-01-01')"))
     run("head")
     with engine.connect() as c:
-        assert c.execute(sa.text("SELECT media_text, media_status, media_attempts FROM posts")).one() == (None, None, 0)
+        assert c.execute(sa.text("SELECT media_text, media_status, media_error, media_attempts FROM posts")).one() == (None, None, None, 0)
+
+
+def test_0003_downgrade_keeps_classifications(tmp_path):
+    """Rebuilding posts (alembic batch mode) would cascade-delete every classification."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'new.db'}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "oppwire" / "migrations"))
+
+    def run(step, target):
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            step(cfg, target)
+
+    run(command.upgrade, "head")
+    with engine.begin() as c:
+        c.execute(sa.text("INSERT INTO posts (id, source, native_id, author, text, media, seen_at, extractor_version, ingested_at) "
+                          "VALUES ('p1', 'x', '1', 'a', 'hello', '[]', '2026-01-01', '1', '2026-01-01')"))
+        c.execute(sa.text("INSERT INTO classifications (post_id, provider, summary, category, priority, tags, confidence, created_at, is_current) "
+                          "VALUES ('p1', 'builtin', 's', 'news', 2, '[]', 0.5, '2026-01-01', 1)"))
+    run(command.downgrade, "0002")
+    with engine.connect() as c:
+        assert c.execute(sa.text("SELECT count(*) FROM classifications")).scalar() == 1
+        assert "media_text" not in {col["name"] for col in sa.inspect(c).get_columns("posts")}

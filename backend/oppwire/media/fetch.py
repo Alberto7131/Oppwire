@@ -20,10 +20,10 @@ class MediaError(Exception):
 def allowed(url: str) -> bool:
     try:
         parts = urlsplit(url)
-        host = parts.hostname or ""
+        host, port = parts.hostname or "", parts.port  # .port raises on a malformed one
     except ValueError:
         return False
-    return parts.scheme == "https" and (host in _HOSTS or host.endswith(_SUFFIXES))
+    return parts.scheme == "https" and port in (None, 443) and (host in _HOSTS or host.endswith(_SUFFIXES))
 
 
 async def fetch_image(url: str) -> tuple[bytes, str]:

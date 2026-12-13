@@ -10,7 +10,8 @@ from conftest import ADMIN, make_post
 from oppwire.db import utcnow
 from oppwire.llm.base import NotConfigured, ProviderError, RateLimited
 from oppwire.llm.registry import LLMSettings
-from oppwire.llm.worker import save_settings
+from oppwire.llm.base import MAX_POST_CHARS
+from oppwire.llm.worker import _view, save_settings
 from oppwire.main import create_app
 from oppwire.media.fetch import MediaError
 from oppwire.media.settings import MediaSettings, save_media_settings
@@ -357,3 +358,92 @@ async def test_image_text_sends_an_ai_classified_post_back_to_the_ai(ctx):
     await ctx.media.run_once()
     await worker.run_once()
     assert sent == [pid, pid] and ctx.current(pid).provider == "claude_cli"
+
+
+async def test_saving_unchanged_settings_keeps_posts_skipped(ctx):
+    ctx.settings(blocked_authors=["alice"])
+    pid = await ctx.add()
+    await ctx.media.run_once()
+    ctx.settings(blocked_authors=["alice"], max_ai_images_per_hour=5)
+    assert ctx.post(pid).media_status == "skipped"
+
+
+async def test_changing_avoid_words_reopens_skipped_posts(ctx, client, admin):
+    ctx.settings()  # avoid: crypto
+    pid = await ctx.add(text="buy crypto now")
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status == "skipped"
+    client.put("/admin/settings/llm", json={"prefs": {"avoid": []}}, headers=admin)
+    assert ctx.post(pid).media_status is None
+
+
+async def test_capped_fallback_defers_textless_posts_without_blocking_or_redownloading(ctx):
+    clock = [0.0]
+    ctx.media.clock = lambda: clock[0]
+    ctx.settings("anthropic", reader="tesseract_then_ai", max_ai_images_per_hour=1)
+    older_readable = await ctx.add()
+    waiting = [await ctx.add(ocr=("", 0.0)) for _ in range(5)]  # a full batch ahead of the readable one
+    first = await ctx.add(ocr=("", 0.0))  # newest: takes the only AI call
+    for _ in range(3):
+        await ctx.media.run_once()
+    assert ctx.post(first).media_text == ctx.provider.reply
+    assert ctx.post(older_readable).media_status == "done"
+    assert [(ctx.post(i).media_status, ctx.post(i).media_attempts) for i in waiting] == [(None, 0)] * 5
+    assert len(ctx.fetched) == len(set(ctx.fetched))
+    clock[0] = 3601
+    await ctx.media.run_once()
+    assert ctx.post(waiting[-1]).media_text == ctx.provider.reply
+
+
+async def test_fallback_without_a_key_waits_for_one(ctx):
+    ctx.settings("anthropic", reader="tesseract_then_ai")
+
+    def build(s, secrets):
+        raise NotConfigured("No key stored.")
+
+    ctx.media.build = build
+    pid = await ctx.add(ocr=("", 0.0))
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status is None and len(ctx.fetched) == 1
+    assert ctx.media.status()["last_error"] is not None
+
+
+async def test_fallback_refusal_on_a_textless_image_is_retried_later(ctx):
+    ctx.settings("ollama", reader="tesseract_then_ai")
+    ctx.provider.fail = ProviderError("Ollama returned HTTP 400.")
+    pid = await ctx.add(ocr=("", 0.0))
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert (ctx.post(pid).media_status, ctx.post(pid).media_attempts) == (None, 0)
+    assert len(ctx.fetched) == 1
+
+
+async def test_longest_caption_and_image_text_both_reach_the_provider(ctx):
+    pid = await ctx.add(text="c" * 9000)
+    with ctx.app.state.session_factory() as s:
+        p = s.get(Post, pid)
+        p.media_text = "m" * 1999 + "E"
+        s.commit()
+    with ctx.app.state.session_factory() as s:
+        view = _view(s.get(Post, pid))
+    assert len(view.text) <= MAX_POST_CHARS and view.text.endswith("mE")
+
+
+@pytest.mark.parametrize("change", [{"author": "someone else"}, {"posted_at": "2026-01-01T00:00:00Z"}])
+async def test_result_for_a_post_that_changed_mid_flight_is_dropped(ctx, client, dev, change):
+    pid = await ctx.add(text="good morning everyone, hope you have a lovely day")
+    ctx.settings("claude_cli")
+    post = ctx.post(pid)
+
+    class LLM:
+        model = "s"
+
+        async def classify_batch(self, posts, prefs):
+            body = make_post(1, text=post.text, media=post.media) | {"native_id": post.native_id, "url": post.url} | change
+            assert client.post("/ingest", json={"posts": [body]}, headers=dev).status_code == 200
+            return [ClassificationOut(id=p.id, summary="stale", category="news", priority=3, confidence=0.9) for p in posts]
+
+    ctx.app.state.worker.build = lambda s, secrets: LLM()
+    await ctx.app.state.worker.run_once()
+    assert ctx.current(pid).provider == "builtin"
