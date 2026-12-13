@@ -22,6 +22,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 - Chrome extension (Manifest V3) that reads posts as you scroll Instagram, LinkedIn, X and YouTube, queues them offline and sends them to the local backend
 - One-time pairing code to link the extension to the desktop app; devices can be revoked
 - Local backend (FastAPI + SQLite) that ingests posts and classifies them as opportunity, event, concept, news or noise, with a priority from 1 to 5
+- Reads the text in post images with Tesseract (install it yourself, `brew install tesseract` on macOS) or your AI provider, then classifies the post with it
 - Pluggable classifier: off, built-in rules, Claude Code CLI, Anthropic API, OpenAI-compatible API or Ollama. API keys are kept in the OS keychain
 - Tauri desktop app (React + Vite) with Today, Feed, Calendar, Sources, AI Settings and Preferences screens, a command palette and keyboard shortcuts
 
@@ -39,7 +40,7 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 
 ## How it works (planned)
 
-This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; the media pipeline and the local-model engine are not built yet.
+This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text reading is built, but video captions, speech transcription and the local-model engine are not yet.
 
 ```mermaid
 flowchart LR
@@ -137,7 +138,7 @@ Later: Telegram, Discord, email newsletters, opportunity sites.
 
 ## Development
 
-Requirements: Node 22+, Rust (via rustup), Python 3.12 with [uv](https://docs.astral.sh/uv/).
+Requirements: Node 22+, Rust (via rustup), Python 3.12 with [uv](https://docs.astral.sh/uv/). Tesseract for reading image text.
 
 ```sh
 # Desktop app + backend (starts vite and the Python backend for you)

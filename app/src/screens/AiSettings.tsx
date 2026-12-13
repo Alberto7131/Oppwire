@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as backend from '../data/backend';
 import { PROVIDERS } from '../data/fixtures';
 import { useStore } from '../data/store';
+import { MediaSettings } from './MediaSettings';
 import type { LlmSettings, LlmTestResult, LlmView, ProviderId } from '../data/types';
 import { Banner, Button, ProviderCard, Slider, StatusPill, TextField } from '../ui';
 
@@ -139,6 +140,9 @@ export function AiSettings() {
         <Button icon="plug" onClick={() => void test()} disabled={busy}>Test connection</Button>
       </div>
       {result ? <Banner tone={result.tone} title={`${result.title}.`}>{result.body}</Banner> : null}
+
+      {/* Keyed by the saved provider: what can read images changes with it. */}
+      <MediaSettings key={saved} cloud={!!PROVIDERS.find((p) => p.id === saved)?.cloud} />
     </div>
   );
 }

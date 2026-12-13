@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState } from 'react';
+import * as backend from '../data/backend';
+import { useStore } from '../data/store';
+import type { MediaReader, MediaSettings as Settings, MediaView } from '../data/types';
+import { Banner, RadioGroup, Slider, StatusPill, Switch } from '../ui';
+
+const MOCK: MediaView = {
+  settings: { images: true, reader: 'tesseract', max_ai_images_per_hour: 30, blocked_authors: [] },
+  tools: { tesseract: true }, ai_reading: false, last_error: null,
+};
+
+/** Changes save as they are made. `cloud` is whether the provider in use runs off this machine. */
+export function MediaSettings({ cloud }: { cloud: boolean }) {
+  const { mode, toast } = useStore();
+  const [view, setView] = useState<MediaView | null>(mode === 'live' ? null : MOCK);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    if (mode !== 'live') return;
+    backend.getMedia().then(setView).catch((e: Error) => setError(e.message));
+  }, [mode]);
+
+  if (error) return <Banner tone="error" title="Could not load media settings.">{error}</Banner>;
+  if (!view) return null;
+
+  const { settings } = view;
+  const set = (patch: Partial<Settings>) => {
+    const next = { ...settings, ...patch };
+    setView({ ...view, settings: next });
+    if (mode !== 'live') return;
+    clearTimeout(pending.current); // a dragged slider saves once, when it settles
+    pending.current = setTimeout(() => {
+      backend.putMedia(next).then(setView).catch((e: Error) => toast({ title: 'Could not save', body: e.message, tone: 'error' }));
+    }, 300);
+  };
+  const usesAi = settings.reader !== 'tesseract';
+
+  return (
+    <section className="section" aria-label="Media reading">
+      <h2 className="overline">Media reading</h2>
+      <div className="panel panel--pad form">
+        <Switch label="Read text in images" checked={settings.images} onChange={(images) => set({ images })} />
+        {settings.images ? (
+          <>
+            <RadioGroup label="Image reader" value={settings.reader} onChange={(v) => set({ reader: v as MediaReader })} options={[
+              { value: 'tesseract', label: 'Tesseract (on this machine)' },
+              { value: 'ai', label: 'AI provider' },
+              { value: 'tesseract_then_ai', label: 'Tesseract, then AI provider', hint: 'The provider is asked only when Tesseract finds little.' },
+            ]} />
+            {usesAi && view.ai_reading ? (
+              <Slider label="AI images per hour" min={0} max={100} value={settings.max_ai_images_per_hour} onChange={(v) => set({ max_ai_images_per_hour: v })} format={(v) => (v === 0 ? 'Unlimited' : `${v}`)} />
+            ) : null}
+            <div className="rowflex">
+              <StatusPill status={view.tools.tesseract ? 'ok' : 'offline'}>{view.tools.tesseract ? 'Tesseract found' : 'Tesseract is not installed'}</StatusPill>
+              {view.tools.tesseract ? null : <span className="screen__sub body-sm">On macOS: <span className="mono">brew install tesseract</span></span>}
+            </div>
+            {usesAi && !view.ai_reading ? <Banner tone="warn" title="This provider cannot read images.">Tesseract is used instead.</Banner> : null}
+            {usesAi && view.ai_reading && cloud ? <Banner tone="info" icon="info">With cloud providers, images are sent to that provider.</Banner> : null}
+            {view.last_error ? <Banner tone="warn" title="Last image problem.">{view.last_error}</Banner> : null}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
