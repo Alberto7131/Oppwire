@@ -1,0 +1,449 @@
+import asyncio
+import dataclasses
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from conftest import ADMIN, make_post
+from oppwire.db import utcnow
+from oppwire.llm.base import NotConfigured, ProviderError, RateLimited
+from oppwire.llm.registry import LLMSettings
+from oppwire.llm.base import MAX_POST_CHARS
+from oppwire.llm.worker import _view, save_settings
+from oppwire.main import create_app
+from oppwire.media.fetch import MediaError
+from oppwire.media.settings import MediaSettings, save_media_settings
+from oppwire.media.worker import MediaWorker
+from oppwire.models import Classification, Post
+from oppwire.schemas import ClassificationOut, post_id
+
+POSTER = "Hackathon registration closes 2026-12-20. Apply now"
+
+
+class Vision:
+    model = "v"
+
+    def __init__(self):
+        self.calls, self.reply, self.fail = 0, "text the AI read from the poster", None
+
+    async def read_image(self, data, mime):
+        self.calls += 1
+        if self.fail:
+            raise self.fail
+        return self.reply
+
+
+class Blind:
+    model = "b"
+
+
+@pytest.fixture
+def ctx(client, dev, app):
+    class C:
+        pass
+    c = C()
+    c.app, c.n, c.ocr, c.fetched, c.tesseract = app, 0, {}, [], "/fake/tesseract"
+    c.provider = Vision()
+
+    async def fetch(url):
+        c.fetched.append(url)
+        if "expired" in url:
+            raise MediaError("Image download failed (HTTP 403).")
+        return url.encode(), "image/jpeg"
+
+    async def ocr(data, exe):
+        return c.ocr[data.decode()]
+
+    c.media = MediaWorker(app.state.session_factory, app.state.secrets, fetch=fetch, ocr=ocr,
+                          find=lambda: c.tesseract, build=lambda s, secrets: c.provider)
+
+    async def add(text="a caption about nothing much", ocr=(POSTER, 90.0), author="alice", images=1, url_part="ok"):
+        c.n += 1
+        urls = [f"https://pbs.twimg.com/{url_part}-{c.n}-{i}.jpg" for i in range(images)]
+        c.ocr.update({u: ocr for u in urls})
+        post = make_post(c.n, text=text, author=author, media=[{"type": "image", "url": u} for u in urls])
+        client.post("/ingest", json={"posts": [post]}, headers=dev)
+        await app.state.worker.run_once()  # gives it the built-in classification
+        return post_id("x", post["native_id"])
+
+    def post(pid):
+        with app.state.session_factory() as s:
+            return s.get(Post, pid)
+
+    def current(pid):
+        with app.state.session_factory() as s:
+            return s.scalars(select(Classification).where(Classification.post_id == pid, Classification.is_current.is_(True))).one()
+
+    def settings(provider="off", **kw):
+        with app.state.session_factory() as s:
+            save_media_settings(s, MediaSettings(**kw))
+            save_settings(s, LLMSettings(provider=provider, prefs={"avoid": ["crypto"]}))
+
+    c.add, c.post, c.current, c.settings = add, post, current, settings
+    return c
+
+
+async def test_poster_with_link_in_bio_caption_is_read_and_reclassified(ctx):
+    pid = await ctx.add(text="link in bio", ocr=(POSTER, 90.0))
+    assert await ctx.media.run_once() == 1
+    row, cls = ctx.post(pid), ctx.current(pid)
+    assert (row.media_status, row.media_text) == ("done", POSTER)
+    assert cls.category == "opportunity" and cls.deadline.date().isoformat() == "2026-12-20"
+
+
+async def test_image_without_text_is_done_and_keeps_its_classification(ctx):
+    pid = await ctx.add(ocr=("", 0.0))
+    before = ctx.current(pid).id
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status == "done" and ctx.current(pid).id == before
+
+
+async def test_expired_link_fails_after_two_attempts_and_others_still_read(ctx):
+    bad, good = await ctx.add(url_part="expired"), await ctx.add()
+    await ctx.media.run_once()
+    assert (ctx.post(bad).media_status, ctx.post(bad).media_attempts) == (None, 1)
+    assert ctx.post(good).media_status == "done"
+    await ctx.media.run_once()
+    assert (ctx.post(bad).media_status, ctx.post(bad).media_attempts) == ("failed", 2)
+    assert "403" in ctx.post(bad).media_error
+
+
+async def test_unexpected_error_costs_an_attempt_instead_of_stalling(ctx):
+    pid = await ctx.add()
+    ctx.ocr.clear()  # the fake reader now raises KeyError
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_attempts == 1
+    assert ctx.media.status()["last_error"] == "unexpected error (KeyError)"
+
+
+async def test_missing_tesseract_waits_without_using_attempts(ctx):
+    pid = await ctx.add()
+    ctx.tesseract = None
+    assert await ctx.media.run_once() == 0
+    assert (ctx.post(pid).media_status, ctx.post(pid).media_attempts) == (None, 0)
+    assert ctx.media.status()["last_error"] == "Tesseract is not installed."
+
+
+async def test_spam_blocked_author_and_avoid_word_are_skipped_without_download(ctx):
+    ctx.settings(blocked_authors=["Spammer"])
+    ids = [await ctx.add(text="GIVEAWAY! follow me"), await ctx.add(author="spammer"), await ctx.add(text="buy CRYPTO now")]
+    await ctx.media.run_once()
+    assert [ctx.post(i).media_status for i in ids] == ["skipped"] * 3
+    assert ctx.fetched == []
+
+
+async def test_saving_settings_reopens_skipped_posts(ctx):
+    ctx.settings(blocked_authors=["alice"])
+    pid = await ctx.add()
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status == "skipped"
+    ctx.settings(blocked_authors=[])
+    assert ctx.post(pid).media_status is None
+
+
+async def test_turned_off_reads_nothing(ctx):
+    ctx.settings(images=False)
+    await ctx.add()
+    assert await ctx.media.run_once() == 0 and ctx.fetched == []
+
+
+async def test_reads_at_most_four_images(ctx):
+    pid = await ctx.add(images=6)
+    await ctx.media.run_once()
+    assert len(ctx.fetched) == 4 and ctx.post(pid).media_status == "done"
+
+
+async def test_posts_older_than_7_days_are_left_alone(ctx):
+    pid = await ctx.add()
+    with ctx.app.state.session_factory() as s:
+        s.get(Post, pid).ingested_at = utcnow() - timedelta(days=8)
+        s.commit()
+    assert await ctx.media.run_once() == 0 and ctx.post(pid).media_status is None
+
+
+async def test_fallback_calls_ai_only_when_tesseract_is_poor(ctx):
+    ctx.settings("anthropic", reader="tesseract_then_ai")
+    good = await ctx.add(ocr=(POSTER, 90.0))
+    await ctx.media.run_once()
+    assert ctx.provider.calls == 0 and ctx.post(good).media_text == POSTER
+    poor = await ctx.add(ocr=("", 0.0))
+    await ctx.media.run_once()
+    assert ctx.provider.calls == 1 and ctx.post(poor).media_text == ctx.provider.reply
+
+
+async def test_ai_cap_keeps_tesseract_text_in_fallback_mode(ctx):
+    ctx.settings("anthropic", reader="tesseract_then_ai", max_ai_images_per_hour=1)
+    ids = [await ctx.add(ocr=("dim", 70.0)), await ctx.add(ocr=("dim", 70.0))]
+    await ctx.media.run_once()
+    assert ctx.provider.calls == 1
+    assert sorted(ctx.post(i).media_text for i in ids) == sorted(["dim", ctx.provider.reply])
+
+
+async def test_ai_cap_makes_posts_wait_in_ai_mode(ctx):
+    ctx.settings("anthropic", reader="ai", max_ai_images_per_hour=1)
+    older, newer = await ctx.add(), await ctx.add()
+    await ctx.media.run_once()
+    assert ctx.post(newer).media_status == "done"
+    assert (ctx.post(older).media_status, ctx.post(older).media_attempts) == (None, 0)
+
+
+async def test_cap_reached_mid_post_keeps_what_was_read(ctx):
+    ctx.settings("anthropic", reader="ai", max_ai_images_per_hour=1)
+    pid = await ctx.add(images=3)
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status == "done" and ctx.post(pid).media_text == ctx.provider.reply
+
+
+async def test_ai_rate_limit_pauses_without_using_attempts(ctx):
+    ctx.settings("anthropic", reader="ai")
+    ctx.provider.fail = RateLimited("slow down")
+    pid = await ctx.add()
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert ctx.provider.calls == 1 and ctx.post(pid).media_attempts == 0
+    assert ctx.media.status()["last_error"] == "slow down"
+
+
+@pytest.mark.parametrize("provider", ["claude_cli", "off"])
+async def test_provider_without_vision_uses_tesseract(ctx, provider):
+    ctx.settings(provider, reader="ai")
+    ctx.provider = Blind()
+    pid = await ctx.add()
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_text == POSTER
+
+
+async def test_llm_batch_in_flight_does_not_overwrite_the_image_result(ctx):
+    pid = await ctx.add(text="good morning everyone, hope you have a lovely day")
+    ctx.settings("claude_cli")
+    worker = ctx.app.state.worker
+
+    class SlowLLM:
+        model = "s"
+
+        async def classify_batch(self, posts, prefs):
+            await ctx.media.run_once()  # the image is read while the LLM is still thinking
+            return [ClassificationOut(id=p.id, summary="caption only", category="noise", priority=1, confidence=0.99) for p in posts]
+
+    ctx.media.build = lambda s, secrets: Blind()
+    worker.build = lambda s, secrets: SlowLLM()
+    await worker.run_once()
+    cls = ctx.current(pid)
+    assert (cls.provider, cls.category) == ("builtin", "opportunity")
+
+
+async def test_long_caption_does_not_push_out_image_text(ctx):
+    pid = await ctx.add(text="x" * 10_000)
+    await ctx.media.run_once()
+    assert ctx.current(pid).category == "opportunity"
+
+
+def test_lifespan_starts_the_media_loop(config, monkeypatch):
+    started = []
+
+    async def run_forever(self):
+        started.append(self)
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(MediaWorker, "run_forever", run_forever)
+    app = create_app(dataclasses.replace(config, run_worker=True), ADMIN)
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        c.get("/health")
+    assert started == [app.state.media_worker]
+
+
+async def test_missing_tesseract_downloads_nothing(ctx):
+    for _ in range(3):
+        await ctx.add()
+    ctx.tesseract = None
+    await ctx.media.run_once()
+    assert ctx.fetched == [] and ctx.media.waiting
+
+
+async def test_ai_cap_stops_the_pass_before_more_downloads(ctx):
+    ctx.settings("anthropic", reader="ai", max_ai_images_per_hour=1)
+    for _ in range(3):
+        await ctx.add()
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert len(ctx.fetched) == 1
+
+
+async def test_ai_without_a_key_downloads_nothing(ctx):
+    ctx.settings("anthropic", reader="ai")
+
+    def build(s, secrets):
+        raise NotConfigured("No key stored.")
+
+    ctx.media.build = build
+    await ctx.add()
+    await ctx.media.run_once()
+    assert ctx.fetched == [] and ctx.media.status()["last_error"] == "No key stored."
+
+
+async def test_waiting_backs_off_for_a_minute(ctx, monkeypatch):
+    slept = []
+
+    async def sleep(seconds):
+        slept.append(seconds)
+        raise asyncio.CancelledError
+
+    await ctx.add()
+    ctx.tesseract = None
+    monkeypatch.setattr("oppwire.media.worker.asyncio.sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await ctx.media.run_forever()
+    assert slept == [60]
+
+
+async def test_model_that_cannot_read_images_spends_no_attempts(ctx):
+    ctx.settings("ollama", reader="ai")
+    ctx.provider.fail = ProviderError("Ollama returned HTTP 400.")
+    ids = [await ctx.add() for _ in range(3)]
+    for _ in range(3):
+        await ctx.media.run_once()
+    assert [(ctx.post(i).media_status, ctx.post(i).media_attempts) for i in ids] == [(None, 0)] * 3
+    assert ctx.provider.calls == 3  # one pass, then paused
+    assert ctx.media.status()["last_error"] == "Ollama returned HTTP 400."
+
+
+async def test_one_refused_image_fails_alone_while_the_provider_works(ctx):
+    class Picky(Vision):
+        async def read_image(self, data, mime):
+            if b"refused" in data:
+                raise ProviderError("Provider returned HTTP 400.")
+            return await super().read_image(data, mime)
+
+    ctx.settings("anthropic", reader="ai")
+    ctx.provider = Picky()
+    older = await ctx.add()
+    bad = await ctx.add(url_part="refused")
+    await ctx.media.run_once()
+    assert ctx.post(older).media_status == "done" and ctx.post(bad).media_attempts == 1
+    await ctx.add()
+    await ctx.media.run_once()
+    assert ctx.post(bad).media_status == "failed"
+
+
+@pytest.mark.parametrize("reader", ["tesseract", "tesseract_then_ai"])
+async def test_junk_from_an_unknown_script_is_not_stored(ctx, reader):
+    ctx.settings("anthropic", reader=reader)
+    ctx.provider.reply = ""
+    pid = await ctx.add(ocr=("20 aw Yer a1 anit and more junk", 33.0))
+    before = ctx.current(pid).id
+    await ctx.media.run_once()
+    assert (ctx.post(pid).media_status, ctx.post(pid).media_text) == ("done", "")
+    assert ctx.current(pid).id == before
+
+
+async def test_image_text_sends_an_ai_classified_post_back_to_the_ai(ctx):
+    pid = await ctx.add(text="good morning everyone, hope you have a lovely day",
+                        ocr=("Acme announced a new release, now available everywhere", 90.0))
+    ctx.settings("claude_cli")
+    sent = []
+
+    class LLM:
+        model = "s"
+
+        async def classify_batch(self, posts, prefs):
+            sent.extend(p.id for p in posts)
+            return [ClassificationOut(id=p.id, summary="ai", category="opportunity", priority=5, confidence=0.95) for p in posts]
+
+    worker = ctx.app.state.worker
+    worker.build = lambda s, secrets: LLM()
+    ctx.media.build = lambda s, secrets: Blind()
+    await worker.run_once()
+    await ctx.media.run_once()
+    await worker.run_once()
+    assert sent == [pid, pid] and ctx.current(pid).provider == "claude_cli"
+
+
+async def test_saving_unchanged_settings_keeps_posts_skipped(ctx):
+    ctx.settings(blocked_authors=["alice"])
+    pid = await ctx.add()
+    await ctx.media.run_once()
+    ctx.settings(blocked_authors=["alice"], max_ai_images_per_hour=5)
+    assert ctx.post(pid).media_status == "skipped"
+
+
+async def test_changing_avoid_words_reopens_skipped_posts(ctx, client, admin):
+    ctx.settings()  # avoid: crypto
+    pid = await ctx.add(text="buy crypto now")
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status == "skipped"
+    client.put("/admin/settings/llm", json={"prefs": {"avoid": []}}, headers=admin)
+    assert ctx.post(pid).media_status is None
+
+
+async def test_capped_fallback_defers_textless_posts_without_blocking_or_redownloading(ctx):
+    clock = [0.0]
+    ctx.media.clock = lambda: clock[0]
+    ctx.settings("anthropic", reader="tesseract_then_ai", max_ai_images_per_hour=1)
+    older_readable = await ctx.add()
+    waiting = [await ctx.add(ocr=("", 0.0)) for _ in range(5)]  # a full batch ahead of the readable one
+    first = await ctx.add(ocr=("", 0.0))  # newest: takes the only AI call
+    for _ in range(3):
+        await ctx.media.run_once()
+    assert ctx.post(first).media_text == ctx.provider.reply
+    assert ctx.post(older_readable).media_status == "done"
+    assert [(ctx.post(i).media_status, ctx.post(i).media_attempts) for i in waiting] == [(None, 0)] * 5
+    assert len(ctx.fetched) == len(set(ctx.fetched))
+    clock[0] = 3601
+    await ctx.media.run_once()
+    assert ctx.post(waiting[-1]).media_text == ctx.provider.reply
+
+
+async def test_fallback_without_a_key_waits_for_one(ctx):
+    ctx.settings("anthropic", reader="tesseract_then_ai")
+
+    def build(s, secrets):
+        raise NotConfigured("No key stored.")
+
+    ctx.media.build = build
+    pid = await ctx.add(ocr=("", 0.0))
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert ctx.post(pid).media_status is None and len(ctx.fetched) == 1
+    assert ctx.media.status()["last_error"] is not None
+
+
+async def test_fallback_refusal_on_a_textless_image_is_retried_later(ctx):
+    ctx.settings("ollama", reader="tesseract_then_ai")
+    ctx.provider.fail = ProviderError("Ollama returned HTTP 400.")
+    pid = await ctx.add(ocr=("", 0.0))
+    await ctx.media.run_once()
+    await ctx.media.run_once()
+    assert (ctx.post(pid).media_status, ctx.post(pid).media_attempts) == (None, 0)
+    assert len(ctx.fetched) == 1
+
+
+async def test_longest_caption_and_image_text_both_reach_the_provider(ctx):
+    pid = await ctx.add(text="c" * 9000)
+    with ctx.app.state.session_factory() as s:
+        p = s.get(Post, pid)
+        p.media_text = "m" * 1999 + "E"
+        s.commit()
+    with ctx.app.state.session_factory() as s:
+        view = _view(s.get(Post, pid))
+    assert len(view.text) <= MAX_POST_CHARS and view.text.endswith("mE")
+
+
+@pytest.mark.parametrize("change", [{"author": "someone else"}, {"posted_at": "2026-01-01T00:00:00Z"}])
+async def test_result_for_a_post_that_changed_mid_flight_is_dropped(ctx, client, dev, change):
+    pid = await ctx.add(text="good morning everyone, hope you have a lovely day")
+    ctx.settings("claude_cli")
+    post = ctx.post(pid)
+
+    class LLM:
+        model = "s"
+
+        async def classify_batch(self, posts, prefs):
+            body = make_post(1, text=post.text, media=post.media) | {"native_id": post.native_id, "url": post.url} | change
+            assert client.post("/ingest", json={"posts": [body]}, headers=dev).status_code == 200
+            return [ClassificationOut(id=p.id, summary="stale", category="news", priority=3, confidence=0.9) for p in posts]
+
+    ctx.app.state.worker.build = lambda s, secrets: LLM()
+    await ctx.app.state.worker.run_once()
+    assert ctx.current(pid).provider == "builtin"

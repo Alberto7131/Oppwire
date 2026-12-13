@@ -110,6 +110,8 @@ class PostOut(BaseModel):
     author_url: str | None
     text: str
     media: list
+    media_text: str | None
+    media_status: str | None
     url: str | None
     posted_at: datetime | None
     seen_at: datetime

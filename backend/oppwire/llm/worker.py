@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, aliased
 from ..db import utcnow
 from ..models import Classification, Post, Setting
 from ..schemas import ClassificationOut
-from .base import NotAuthenticated, NotConfigured, PostView, ProviderError, RateLimited, UserPrefs
+from .base import MAX_POST_CHARS, NotAuthenticated, NotConfigured, PostView, ProviderError, RateLimited, UserPrefs
 from .builtin import classify_builtin
 from .registry import LLMSettings, build_provider
 from .secrets_store import SecretStore
@@ -44,7 +44,11 @@ def save_settings(db: Session, s: LLMSettings) -> None:
 
 
 def _view(p: Post) -> PostView:
-    return PostView(id=p.id, source=p.source, author=p.author, text=p.text, posted_at=p.posted_at)
+    text = p.text
+    if p.media_text:  # the caption is cut so that a long one cannot push the image text past what providers are sent
+        tail = f"\n[From image]\n{p.media_text}"
+        text = p.text[:min(2000, MAX_POST_CHARS - len(tail))] + tail
+    return PostView(id=p.id, source=p.source, author=p.author, text=text, posted_at=p.posted_at)
 
 
 def write_classification(db: Session, post_id: str, c: ClassificationOut, provider: str, model: str | None) -> None:
@@ -70,14 +74,19 @@ def builtin_pass(db: Session, prefs: UserPrefs, limit: int = BUILTIN_CHUNK) -> i
 
 
 def select_batch(db: Session, s: LLMSettings) -> list[Post]:
-    """Gate: only posts the built-in classifier rated important (priority >= T) or was unsure about (confidence < T)."""
+    """Gate: only posts the built-in classifier rated important (priority >= T) or was unsure about (confidence < T),
+    plus posts the provider judged before their image text was read."""
     cur, err = Classification, aliased(Classification)
     attempts = (select(func.count()).select_from(err)
                 .where(err.post_id == Post.id, err.is_current.is_(False), err.error.is_not(None), err.provider == s.provider,
                        err.created_at > cur.created_at)
                 .correlate(Post, cur).scalar_subquery())
+    seen = aliased(Classification)
+    judged = (select(seen.id).where(seen.post_id == Post.id, seen.provider != "builtin", seen.error.is_(None))
+              .correlate(Post).exists())
+    reread = and_(Post.media_text != "", judged)  # otherwise the built-in result would silently replace the provider's
     stmt = (select(Post).join(cur, and_(cur.post_id == Post.id, cur.is_current.is_(True)))
-            .where(cur.provider == "builtin", or_(cur.priority >= s.priority_threshold, cur.confidence < s.confidence_threshold),
+            .where(cur.provider == "builtin", or_(cur.priority >= s.priority_threshold, cur.confidence < s.confidence_threshold, reread),
                    attempts < MAX_ATTEMPTS)
             .order_by(cur.priority.desc(), Post.ingested_at).limit(s.batch_size))
     return list(db.scalars(stmt))
@@ -126,6 +135,11 @@ class Worker:
                 return fn(db, *args)
         return asyncio.to_thread(run)
 
+    @staticmethod
+    def _unchanged(db: Session, batch: list[PostView]) -> list[PostView]:
+        """Drops posts that gained image text or new content while the provider was thinking; they are sent again."""
+        return [v for v in batch if (p := db.get(Post, v.id)) is not None and _view(p) == v]
+
     async def run_once(self) -> dict:
         stats = {"builtin": 0, "batch": 0, "classified": 0, "errors": 0, "skipped": None}
         self.last_run_at = utcnow()
@@ -169,7 +183,7 @@ class Worker:
         got = {r.id: r for r in results}
 
         def save(db):
-            for v in batch:
+            for v in self._unchanged(db, batch):
                 if v.id in got:
                     write_classification(db, v.id, got[v.id], s.provider, model)
                 else:
@@ -177,7 +191,7 @@ class Worker:
             db.commit()
 
         await self._db(save)
-        stats["classified"], stats["errors"] = len(got), len(batch) - len(got)
+        stats["classified"], stats["errors"] = len(got), len(batch) - len(got)  # what the provider returned
         self.classified_total += len(got)
         log.info("llm batch", extra={"event": "llm_batch", "provider": s.provider, "model": model, "count": len(got)})
         return stats
@@ -186,7 +200,7 @@ class Worker:
         self.last_error = message
 
         def save(db):
-            for v in batch:
+            for v in self._unchanged(db, batch):
                 write_error(db, v.id, s.provider, model, message)
             db.commit()
 

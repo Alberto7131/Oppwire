@@ -1,7 +1,8 @@
 // Talks to the local Python backend. The Rust shell captures the one-time admin token and hands (port, token) over `backend_info`.
 import { invoke } from '@tauri-apps/api/core';
-import type { LlmSettings, LlmTestResult, LlmView, PairedBrowser, Post } from './types';
+import type { LlmSettings, LlmTestResult, LlmView, MediaView, PairedBrowser, Post } from './types';
 import { relAgo } from '../lib/time';
+import { mediaSync } from '../lib/mediaSync';
 
 export const inTauri = (): boolean => '__TAURI_INTERNALS__' in window;
 
@@ -51,6 +52,7 @@ async function api<T>(path: string, init: { method?: string; body?: unknown } = 
 // ---- posts ----
 interface RawPost {
   id: string; source: Post['source']; author: string; text: string; url: string | null; seen_at: string; media: { type: string }[];
+  media_text: string | null; media_status: Post['mediaStatus'];
   classification: null | { provider: string; model: string | null; summary: string; category: Post['category']; priority: number; deadline: string | null; tags: string[]; confidence: number | null; error: string | null };
 }
 
@@ -66,6 +68,7 @@ function toPost(r: RawPost): Post {
     media: (r.media ?? []).filter((m) => m.type === 'image' || m.type === 'video').map((m) => ({ kind: m.type as 'image' | 'video', alt: m.type === 'video' ? 'Video' : 'Image' })),
     classifier: c ? { provider: c.provider, model: c.model, confidence: c.confidence == null ? null : Math.round(c.confidence * 100), matched: c.tags, boosts: [] } : null,
     error: r.classification?.error ?? null,
+    mediaText: r.media_text ?? undefined, mediaStatus: r.media_status,
   };
 }
 
@@ -107,3 +110,10 @@ export const reclassify = () => api<{ reset: number }>('/admin/llm/reclassify', 
 // The key goes straight to the backend, which stores it in the OS keychain. It is never kept in UI state.
 export const putSecret = (provider: string, apiKey: string) => api<null>(`/admin/secrets/${provider}`, { method: 'PUT', body: { api_key: apiKey } });
 export const deleteSecret = (provider: string) => api<null>(`/admin/secrets/${provider}`, { method: 'DELETE' });
+
+// ---- media reading ----
+const media = mediaSync(() => api<MediaView>('/admin/settings/media'), (s) => api<MediaView>('/admin/settings/media', { method: 'PUT', body: s }));
+export const getMedia = media.read;
+export const updateMedia = media.update;
+/** The app owns the blocked-author list; the backend needs a copy so it does not read their images. */
+export const syncBlockedAuthors = (blocked_authors: string[]) => media.update({ blocked_authors });

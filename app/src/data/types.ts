@@ -19,6 +19,9 @@ export interface Post {
   url: string | null;
   tags: string[];
   media: { kind: 'image' | 'video'; alt: string }[];
+  /** Text the backend read from the post's images. */
+  mediaText?: string;
+  mediaStatus?: 'done' | 'failed' | 'skipped' | null;
   classifier: { provider: string; model: string | null; confidence: number | null; matched: string[]; boosts: string[] } | null;
   error: string | null;
 }
@@ -79,4 +82,16 @@ export interface LlmView {
 export interface LlmTestResult {
   health: { provider: string; ok: boolean; message: string };
   test: { ran: boolean; ok?: boolean; error?: string | null; latency_ms?: number };
+}
+
+export type MediaReader = 'tesseract' | 'ai' | 'tesseract_then_ai';
+
+export interface MediaSettings { images: boolean; reader: MediaReader; max_ai_images_per_hour: number; blocked_authors: string[] }
+
+export interface MediaView {
+  settings: MediaSettings;
+  tools: { tesseract: boolean };
+  /** The chosen AI provider can read images. */
+  ai_reading: boolean;
+  last_error: string | null;
 }
