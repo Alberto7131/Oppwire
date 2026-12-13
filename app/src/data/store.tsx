@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as backend from './backend';
 import { DEFAULT_PREFS, MOCK_BROWSERS, MOCK_POSTS, MOCK_RULES, MOCK_SOURCES } from './fixtures';
 import { relAgo } from '../lib/time';
+import { applyRules, interestsFrom } from '../lib/rank';
 import type { BoostRule, PairedBrowser, Post, PostFlags, Preferences, SourceInfo } from './types';
 import { getSetting, setSetting } from '../lib/settings';
 
@@ -113,9 +114,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const setPrefs = useCallback((p: Preferences) => {
     setPrefsState(p); setSetting('prefs', p); prefsSaved.current = true;
-    // The backend only knows interests and avoid today: keywords and blocked keywords map onto those.
+    // Keywords, topics, locations and roles are all interests to the classifier; blocked keywords are what to avoid.
     if (live && connection === 'online') {
-      backend.getLlm().then((v) => backend.putLlm({ ...v.settings, prefs: { interests: p.keywords.slice(0, 20), avoid: p.blockedKeywords.slice(0, 20) } })).catch(() => {});
+      backend.getLlm().then((v) => backend.putLlm({ ...v.settings, prefs: { interests: interestsFrom(p), avoid: p.blockedKeywords.slice(0, 20) } })).catch(() => {});
     }
   }, [live, connection]);
   const setRules = useCallback((r: BoostRule[]) => { setRulesState(r); setSetting('rules', r); }, []);
@@ -139,8 +140,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const posts = useMemo(() => {
     if (dev === 'empty' || dev === 'not-paired') return [];
     if (dev === 'caught-up') return (live ? livePosts : MOCK_POSTS).map((p) => ({ ...p, priority: Math.min(p.priority, 3) as Post['priority'], deadline: null }));
-    return live ? livePosts : MOCK_POSTS;
-  }, [dev, live, livePosts]);
+    // Sample posts already include their boosts.
+    return live ? livePosts.map((p) => applyRules(p, rules)) : MOCK_POSTS;
+  }, [dev, live, livePosts, rules]);
 
   const devices = dev === 'not-paired' ? [] : live ? liveDevices : mockDevices;
   const sources = useMemo<SourceInfo[]>(() => {

@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // The Pages workflow sets SITE and BASE; locally the site is served from "/".
 export default defineConfig({
-  site: process.env.SITE || 'https://chethanyadav456.github.io',
+  site: process.env.SITE || 'https://oppwire.xyz',
   base: process.env.BASE || '/',
   build: { inlineStylesheets: 'always' },
   vite: {

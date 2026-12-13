@@ -7,7 +7,7 @@
 
 <p align="center"><strong>Your feeds, filtered into opportunities.</strong></p>
 
-> 🚧 Early development: not ready for general use. The browser extension, local backend and desktop UI exist and run together, but most UI screens still show mock data and nothing is packaged for release. Sections marked *planned* are not built yet.
+> 🚧 Early development: not ready for general use. The browser extension, local backend and desktop UI exist and run together, and the desktop screens read real data, but nothing is packaged for release. Sections marked *planned* are not built yet.
 
 Oppwire is a self-hosted desktop app that reads your social feeds and turns them into a categorised, prioritised stream of the events, opportunities and new ideas you would otherwise miss.
 
@@ -128,7 +128,7 @@ Build order:
 - [x] Core: Tauri shell, Python sidecar, SQLite schema, ingest API
 - [x] Collectors: browser extension for YouTube, Instagram, LinkedIn, X
 - [x] Pluggable LLM classification with a built-in fallback
-- [ ] Connect the UI screens to real data (most still use mock data)
+- [x] Connect the UI screens to real data
 - [ ] Media pipeline
 - [ ] Own classifier and feedback loop
 - [ ] Packaging polish: code signing, auto-update, installers for more platforms

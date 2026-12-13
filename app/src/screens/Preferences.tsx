@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useStore } from '../data/store';
+import { matchesRule } from '../lib/rank';
 import { useTheme, type ThemePref } from '../lib/theme';
 import { BoostRule, Button, ChipInput, Dialog, EmptyState, RadioGroup, Slider, TextField } from '../ui';
 
 export function Preferences() {
-  const { prefs, setPrefs, rules, setRules } = useStore();
+  const { prefs, setPrefs, rules, setRules, posts, mode } = useStore();
   const { pref, setPref } = useTheme();
   const [adding, setAdding] = useState(false);
+  const week = posts.filter((p) => Date.now() - Date.parse(p.seenAt) < 7 * 86_400_000);
   const field = (key: keyof typeof prefs) => ({ value: prefs[key], onChange: (v: string[]) => setPrefs({ ...prefs, [key]: v }) });
   return (
     <div className="screen">
@@ -35,12 +37,12 @@ export function Preferences() {
         {rules.length ? (
           <div className="panel">
             {rules.map((r) => (
-              <BoostRule key={r.id} condition={r.condition} boost={r.boost} matches={r.matches} disabled={r.disabled}
+              <BoostRule key={r.id} condition={r.condition} boost={r.boost} matches={mode === 'live' ? week.filter((p) => matchesRule(p, r.condition)).length : r.matches} disabled={r.disabled}
                 onToggle={(on) => setRules(rules.map((x) => (x.id === r.id ? { ...x, disabled: !on } : x)))} onDelete={() => setRules(rules.filter((x) => x.id !== r.id))} />
             ))}
           </div>
         ) : <EmptyState icon="sliders-horizontal" title="No boost rules">Rules raise or lower a post's priority when its text matches.</EmptyState>}
-        <p className="body-sm screen__sub">Rules and the topic, location and role lists are saved on this device. The backend uses keywords and blocked keywords today.</p>
+        <p className="body-sm screen__sub">Rules change priority right away. Keywords, topics, locations and roles guide the classifier for new posts (first 20 combined).</p>
       </section>
 
       <section className="section" aria-label="Appearance">
@@ -58,7 +60,7 @@ function AddRule({ onClose, onAdd }: { onClose: () => void; onAdd: (r: { id: str
   const [boost, setBoost] = useState(1);
   const valid = condition.trim().length > 0;
   return (
-    <Dialog size="sm" title="Add boost rule" description="Raise or lower priority when a post matches." onClose={onClose}
+    <Dialog size="sm" title="Add boost rule" description="Use a word or phrase, or: author is, category is, source is, location is, deadline < 7 days. Join with 'and'." onClose={onClose}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!valid} onClick={() => onAdd({ id: `r${Date.now()}`, condition: condition.trim(), boost, matches: 0, disabled: false })}>Add rule</Button></>}>
       <div className="form">
         <TextField label="Condition" placeholder="location is Hyderabad" value={condition} onChange={(e) => setCondition(e.target.value)} />

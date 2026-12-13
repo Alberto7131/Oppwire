@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { BoostRule, Post } from '../data/types';
+import { applyRules, interestsFrom, matchesRule } from './rank.ts';
+
+const now = Date.parse('2026-12-13T12:00:00Z');
+const post: Post = {
+  id: 'p1', source: 'linkedin', author: 'Acme Labs', summary: '', text: 'Hiring interns in Hyderabad', category: 'opportunity',
+  priority: 3, deadline: '2026-12-16T12:00:00Z', deadlineVerb: 'Closes', seenAt: '2026-12-13T10:00:00Z', url: null, tags: ['rust'], media: [],
+  classifier: { provider: 'builtin', model: null, confidence: 70, matched: [], boosts: [] }, error: null,
+};
+const rule = (condition: string, boost: number, disabled = false): BoostRule => ({ id: condition, condition, boost, matches: 0, disabled });
+
+test('each condition form matches, ignoring case', () => {
+  for (const c of ['location is hyderabad', 'category is Opportunity', 'author is acme labs', 'source is LinkedIn', 'deadline < 7 days', 'interns', 'Rust']) {
+    assert.equal(matchesRule(post, c, now), true, c);
+  }
+});
+
+test('conditions that should not match', () => {
+  for (const c of ['location is Pune', 'category is Event', 'author is acme', 'deadline < 3 days', '', '   ', 'interns and ']) {
+    assert.equal(matchesRule(post, c, now), false, c);
+  }
+});
+
+test('a past or missing deadline never satisfies "deadline <"', () => {
+  assert.equal(matchesRule({ ...post, deadline: '2026-12-01T00:00:00Z' }, 'deadline < 7 days', now), false);
+  assert.equal(matchesRule({ ...post, deadline: null }, 'deadline < 7 days', now), false);
+});
+
+test('clauses joined by "and" must all match', () => {
+  assert.equal(matchesRule(post, 'category is Opportunity and deadline < 7 days', now), true);
+  assert.equal(matchesRule(post, 'category is Event and deadline < 7 days', now), false);
+});
+
+test('applyRules adds matching boosts, clamps to 1..5 and records why', () => {
+  const up = applyRules(post, [rule('interns', 2), rule('rust', 2), rule('Pune', -3), rule('hiring', 3, true)], now);
+  assert.equal(up.priority, 5);
+  assert.deepEqual(up.classifier?.boosts, ['+2 interns', '+2 rust']);
+  assert.equal(applyRules(post, [rule('interns', -3)], now).priority, 1);
+});
+
+test('applyRules leaves an unmatched post untouched and tolerates no classifier', () => {
+  assert.equal(applyRules(post, [rule('Pune', 1)], now), post);
+  assert.equal(applyRules({ ...post, classifier: null }, [rule('interns', 1)], now).priority, 4);
+});
+
+test('interestsFrom merges the four lists, drops blanks and duplicates, keywords first, max 20', () => {
+  const base = { keywords: ['grant', 'Rust'], topics: ['rust', ' '], locations: ['Remote'], roleTypes: ['Intern'], blockedAuthors: [], blockedKeywords: [] };
+  assert.deepEqual(interestsFrom(base), ['grant', 'Rust', 'Remote', 'Intern']);
+  assert.equal(interestsFrom({ ...base, topics: Array.from({ length: 30 }, (_, i) => `t${i}`) }).length, 20);
+});
