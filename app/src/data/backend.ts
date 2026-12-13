@@ -1,6 +1,7 @@
 // Talks to the local Python backend. The Rust shell captures the one-time admin token and hands (port, token) over `backend_info`.
 import { invoke } from '@tauri-apps/api/core';
-import type { LlmSettings, LlmTestResult, LlmView, MediaView, PairedBrowser, Post } from './types';
+import type { LearningView, LlmSettings, LlmTestResult, LlmView, MediaView, PairedBrowser, Post } from './types';
+import type { FeedbackPatch } from '../lib/feedbackSync';
 import { relAgo } from '../lib/time';
 import { mediaSync } from '../lib/mediaSync';
 
@@ -44,7 +45,7 @@ async function api<T>(path: string, init: { method?: string; body?: unknown } = 
       const d = ((await r.json()) as { detail?: unknown }).detail;
       if (typeof d === 'string') msg = d;
     } catch { /* keep the status text */ }
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { status: r.status });
   }
   return (r.status === 204 ? null : await r.json()) as T;
 }
@@ -54,7 +55,7 @@ interface RawPost {
   id: string; source: Post['source']; author: string; text: string; url: string | null; seen_at: string; media: { type: string }[];
   media_text: string | null; media_status: Post['mediaStatus'];
   video_text: string | null; video_source: Post['videoSource']; video_status: Post['videoStatus'];
-  classification: null | { provider: string; model: string | null; summary: string; category: Post['category']; priority: number; deadline: string | null; tags: string[]; confidence: number | null; error: string | null };
+  classification: null | { provider: string; model: string | null; summary: string; category: Post['category']; priority: number; deadline: string | null; tags: string[]; confidence: number | null; error: string | null; corrected?: boolean; taste?: number };
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
@@ -67,7 +68,7 @@ function toPost(r: RawPost): Post {
     category: c?.category ?? 'noise', priority: prio, deadline: c?.deadline ?? null, deadlineVerb: c?.category === 'event' ? 'Starts' : 'Closes',
     seenAt: r.seen_at, url: r.url, tags: c?.tags ?? [],
     media: (r.media ?? []).filter((m) => m.type === 'image' || m.type === 'video').map((m) => ({ kind: m.type as 'image' | 'video', alt: m.type === 'video' ? 'Video' : 'Image' })),
-    classifier: c ? { provider: c.provider, model: c.model, confidence: c.confidence == null ? null : Math.round(c.confidence * 100), matched: c.tags, boosts: [] } : null,
+    classifier: c ? { provider: c.provider, model: c.model, confidence: c.confidence == null ? null : Math.round(c.confidence * 100), matched: c.tags, boosts: [], corrected: c.corrected, taste: c.taste } : null,
     error: r.classification?.error ?? null,
     mediaText: r.media_text ?? undefined, mediaStatus: r.media_status,
     videoText: r.video_text ?? undefined, videoSource: r.video_source, videoStatus: r.video_status,
@@ -88,6 +89,9 @@ export async function fetchPosts(): Promise<Post[]> {
   return out.map(toPost);
 }
 export const reclassifyPost = (id: string) => api<{ reset: number }>(`/admin/posts/${encodeURIComponent(id)}/reclassify`, { method: 'POST' });
+
+export const putFeedback = (id: string, patch: FeedbackPatch) => api<null>(`/admin/posts/${encodeURIComponent(id)}/feedback`, { method: 'PUT', body: patch });
+export const getLearning = () => api<LearningView>('/admin/learning');
 
 // ---- paired browsers (one row per browser profile's extension install) ----
 interface RawExtension { id: number; browser: string; profile_label: string; paired_at: string; last_seen_at: string | null; status: string }

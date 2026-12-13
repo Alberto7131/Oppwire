@@ -5,6 +5,8 @@ import { relAgo } from '../lib/time';
 import { applyRules, interestsFrom } from '../lib/rank';
 import type { BoostRule, PairedBrowser, Post, PostFlags, Preferences, SourceInfo } from './types';
 import { getSetting, setSetting } from '../lib/settings';
+import { feedbackSync, judgement, pastFeedback, type Outbox } from '../lib/feedbackSync';
+import type { Category } from '../ui';
 
 export interface ToastItem { id: number; title: string; body?: string; tone?: 'neutral' | 'ok' | 'warn' | 'error'; undo?: () => void }
 
@@ -17,6 +19,8 @@ interface Store {
   postsLoading: boolean;
   flags: Record<string, PostFlags>;
   setFlag: (id: string, patch: PostFlags) => void;
+  /** The user says this post belongs in another category. */
+  correct: (id: string, category: Category) => void;
   devices: PairedBrowser[];
   refreshDevices: () => Promise<PairedBrowser[]>;
   removeDevice: (id: number | string) => Promise<void>;
@@ -42,6 +46,10 @@ export const useStore = (): Store => {
 };
 
 const EMPTY_PREFS: Preferences = { keywords: [], topics: [], locations: [], roleTypes: [], blockedAuthors: [], blockedKeywords: [] };
+const outbox = feedbackSync(
+  { load: () => getSetting<Outbox>('feedbackOutbox', {}), save: (o) => setSetting('feedbackOutbox', o) },
+  backend.putFeedback,
+);
 const POLL_MS = 15_000;
 const RETRY_S = 12;
 
@@ -84,10 +92,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const stopRef = { current: () => {} };
     (async () => {
       try { await backend.connect(); } catch (e) { if (!stop) { setBackendError(String((e as Error).message ?? e)); setConnection('offline'); } return; }
+      if (!getSetting('feedbackBackfilled', false)) {
+        for (const [id, patch] of pastFeedback(getSetting<Record<string, PostFlags>>('postFlags', {}))) outbox.add(id, patch);
+        setSetting('feedbackBackfilled', true);
+      }
       const tick = async () => {
         if (stop) return;
         if (!(await backend.health())) { setConnection('offline'); return; }
         try {
+          await outbox.flush(); // first, so the posts fetched next already reflect it
           const [p, d, llm, media] = await Promise.all([backend.fetchPosts(), backend.fetchDevices(), backend.getLlm(), backend.getMedia()]);
           if (stop) return;
           setLivePosts(p); setLiveDevices(d); setAiError(llm.worker.last_error);
@@ -119,7 +132,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // ---- local user state ----
   const setFlag = useCallback((id: string, patch: PostFlags) => {
     setFlags((f) => { const next = { ...f, [id]: { ...f[id], ...patch } }; setSetting('postFlags', next); return next; });
-  }, []);
+    const said = judgement(patch);
+    if (live && Object.keys(said).length) { outbox.add(id, said); void outbox.flush(); }
+  }, [live]);
+  const correct = useCallback((id: string, category: Category) => {
+    if (!live) return;
+    // Shown at once; priority follows when the backend answers.
+    setLivePosts((ps) => ps.map((p) => (p.id === id
+      ? { ...p, category, deadlineVerb: category === 'event' ? 'Starts' : 'Closes', classifier: p.classifier && { ...p.classifier, corrected: true } }
+      : p)));
+    outbox.add(id, { category });
+    void outbox.flush().then(backend.fetchPosts).then(setLivePosts).catch(() => {}); // offline: the next poll sends it
+  }, [live]);
   const setPrefs = useCallback((p: Preferences) => {
     setPrefsState(p); setSetting('prefs', p); prefsSaved.current = true;
     // Keywords, topics, locations and roles are all interests to the classifier; blocked keywords are what to avoid.
@@ -158,7 +182,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [live, mockSources, livePosts, hiddenSources]);
   const value: Store = {
-    mode, connection, retryIn, backendError, posts, postsLoading, flags, setFlag,
+    mode, connection, retryIn, backendError, posts, postsLoading, flags, setFlag, correct,
     devices, refreshDevices, removeDevice, sources, setSourceEnabled, prefs, setPrefs, rules, setRules,
     aiError, setAiError, toasts, toast, dismissToast,
   };

@@ -26,7 +26,7 @@ export interface Post {
   videoText?: string;
   videoSource?: 'captions' | 'speech' | null;
   videoStatus?: 'done' | 'failed' | 'skipped' | null;
-  classifier: { provider: string; model: string | null; confidence: number | null; matched: string[]; boosts: string[] } | null;
+  classifier: { provider: string; model: string | null; confidence: number | null; matched: string[]; boosts: string[]; corrected?: boolean; taste?: number } | null;
   error: string | null;
 }
 
@@ -64,6 +64,9 @@ export interface Preferences {
   blockedAuthors: string[];
   blockedKeywords: string[];
 }
+
+/** What the in-house classifier has learned from, and whether its model is loaded. */
+export interface LearningView { model: 'downloading' | 'ready' | 'unavailable'; corrections: number; kept: number; dismissed: number }
 
 export interface LlmSettings {
   provider: ProviderId;
