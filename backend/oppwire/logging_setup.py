@@ -6,7 +6,7 @@ import logging
 import sys
 from datetime import UTC, datetime
 
-_EXTRA_KEYS = ("event", "method", "path", "status", "ms", "accepted", "duplicates", "device_id", "provider", "model", "count", "error")
+_EXTRA_KEYS = ("event", "method", "path", "status", "ms", "accepted", "duplicates", "extension_id", "provider", "model", "count", "error")
 
 
 class JsonFormatter(logging.Formatter):

@@ -222,3 +222,12 @@ async def test_changing_settings_clears_a_pause(ctx):
     assert ctx.worker.paused_until > ctx.clock[0]
     ctx.configure(model="other")
     assert ctx.worker.paused_until == 0
+
+
+def test_reclassify_single_post(client, dev, admin):
+    from conftest import make_post
+    client.post("/ingest", json={"posts": [make_post(1), make_post(2)]}, headers=dev)
+    ids = [p["id"] for p in client.get("/admin/posts", headers=admin).json()["items"]]
+    assert client.post(f"/admin/posts/{ids[0]}/reclassify", headers=admin).json() == {"reset": 1}
+    assert client.post("/admin/posts/nope/reclassify", headers=admin).status_code == 404
+    assert client.post(f"/admin/posts/{ids[0]}/reclassify", headers=dev).status_code == 401

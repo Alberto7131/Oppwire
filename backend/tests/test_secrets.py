@@ -27,7 +27,7 @@ def test_key_is_never_returned_by_any_api(client, admin, dev):
     client.put("/admin/secrets/anthropic", json={"api_key": KEY}, headers=admin)
     client.put("/admin/secrets/openai_compat", json={"api_key": KEY + "-2"}, headers=admin)
     saved = client.put("/admin/settings/llm", json={"provider": "anthropic", "model": "claude-haiku-5-5"}, headers=admin)
-    responses = [saved, client.get("/admin/settings/llm", headers=admin), client.get("/admin/devices", headers=admin),
+    responses = [saved, client.get("/admin/settings/llm", headers=admin), client.get("/admin/extensions", headers=admin),
                  client.get("/admin/posts", headers=admin), client.post("/admin/llm/test", headers=admin)]
     for r in responses:
         assert KEY not in r.text

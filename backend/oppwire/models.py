@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .db import UTCDateTime, utcnow
@@ -29,14 +29,19 @@ class Post(Base):
     __table_args__ = (Index("ix_posts_feed", "ingested_at", "id"),)
 
 
-class Device(Base):
-    __tablename__ = "devices"
+class PairedExtension(Base):
+    """One row per browser profile's extension install. The UNIQUE instance id is what stops double pairing."""
+
+    __tablename__ = "paired_extensions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(64))
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    extension_instance_id: Mapped[str] = mapped_column(String(64), unique=True)
+    browser: Mapped[str] = mapped_column(String(32))
+    profile_label: Mapped[str] = mapped_column(String(64))
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)  # NULL once unpaired
+    paired_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(16), default="paired")  # "paired" | "removed"
+    __table_args__ = (CheckConstraint("status IN ('paired', 'removed')", name="ck_paired_extensions_status"),)
 
 
 class PairingCode(Base):

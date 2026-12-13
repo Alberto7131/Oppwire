@@ -83,12 +83,14 @@ def select_batch(db: Session, s: LLMSettings) -> list[Post]:
     return list(db.scalars(stmt))
 
 
-def reclassify(db: Session, since: datetime | None) -> int:
+def reclassify(db: Session, since: datetime | None, post_id: str | None = None) -> int:
     """Re-run the built-in classifier (which also re-opens the LLM gate and resets attempt counts)."""
     prefs = load_settings(db).prefs
     stmt = select(Post)
     if since:
         stmt = stmt.where(Post.ingested_at >= since)
+    if post_id:
+        stmt = stmt.where(Post.id == post_id)
     posts = db.scalars(stmt).all()
     for p in posts:
         write_classification(db, p.id, classify_builtin(_view(p), prefs), "builtin", None)

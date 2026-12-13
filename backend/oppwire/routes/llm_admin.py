@@ -98,3 +98,10 @@ def reclassify_posts(since: datetime | None = None, db: Session = Depends(get_db
     if since and since.tzinfo is None:
         since = since.replace(tzinfo=UTC)
     return {"reset": reclassify(db, since)}
+
+
+@router.post("/posts/{post_id}/reclassify")
+def reclassify_post(post_id: str, db: Session = Depends(get_db)):
+    if not reclassify(db, None, post_id):
+        raise HTTPException(404, "post not found")
+    return {"reset": 1}

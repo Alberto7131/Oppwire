@@ -1,0 +1,29 @@
+from pathlib import Path
+
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config as AlembicConfig
+
+from oppwire.db import make_engine
+
+
+def test_0002_keeps_posts_and_swaps_devices_for_paired_extensions(tmp_path):
+    engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    cfg = AlembicConfig()
+    cfg.set_main_option("script_location", str(Path(__file__).parents[1] / "oppwire" / "migrations"))
+
+    def run(target):
+        with engine.begin() as conn:
+            cfg.attributes["connection"] = conn
+            command.upgrade(cfg, target)
+
+    run("0001")
+    with engine.begin() as c:
+        c.execute(sa.text("INSERT INTO posts (id, source, native_id, author, text, media, seen_at, extractor_version, ingested_at) "
+                          "VALUES ('p1', 'x', '1', 'a', 'hello', '[]', '2026-01-01', '1', '2026-01-01')"))
+        c.execute(sa.text("INSERT INTO devices (name, token_hash, created_at, revoked) VALUES ('old', 'h', '2026-01-01', 0)"))
+    run("head")
+    with engine.connect() as c:
+        assert c.execute(sa.text("SELECT text FROM posts")).scalar() == "hello"
+        tables = set(sa.inspect(c).get_table_names())
+    assert "paired_extensions" in tables and "devices" not in tables

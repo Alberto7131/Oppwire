@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import utcnow
-from .models import Device
+from .models import PairedExtension
 
 
 def sha256_hex(s: str) -> str:
@@ -36,13 +36,20 @@ def require_admin(request: Request, authorization: str | None = Header(None)) ->
         raise HTTPException(401, "invalid admin token")
 
 
-def require_device(authorization: str | None = Header(None), db: Session = Depends(get_db)) -> Device:
+def require_extension(
+    authorization: str | None = Header(None),
+    instance_id: str | None = Header(None, alias="X-Oppwire-Instance"),
+    db: Session = Depends(get_db),
+) -> PairedExtension:
+    """Every extension request carries its instance id plus the token issued for that instance at pairing."""
     token = _bearer(authorization)
-    device = db.scalar(select(Device).where(Device.token_hash == sha256_hex(token)))
-    if device is None or device.revoked:
-        raise HTTPException(401, "invalid or revoked device token")
-    device.last_seen_at = utcnow()
-    return device
+    row = db.scalar(select(PairedExtension).where(PairedExtension.extension_instance_id == (instance_id or "")))
+    ok = row is not None and row.status == "paired" and row.token_hash is not None \
+        and hmac.compare_digest(row.token_hash, sha256_hex(token))
+    if not ok:  # one message for unknown, unpaired and wrong-token: do not reveal which instance ids exist
+        raise HTTPException(401, "unknown or unpaired extension")
+    row.last_seen_at = utcnow()
+    return row
 
 
 class FailureLimiter:

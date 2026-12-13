@@ -60,15 +60,28 @@ def admin():
     return {"Authorization": f"Bearer {ADMIN}"}
 
 
-@pytest.fixture
-def device_token(client, admin):
+INSTANCE = "inst-0000000000000001"
+
+
+def pair_body(code: str, instance: str = INSTANCE, browser: str = "Chrome", label: str = "Work") -> dict:
+    return {"code": code, "extension_instance_id": instance, "browser": browser, "profile_label": label}
+
+
+def pair_extension(client, admin, instance: str = INSTANCE, label: str = "Work") -> dict:
+    """Pairs one extension instance and returns the headers it must send on every request."""
     code = client.post("/admin/pairing-code", headers=admin).json()["code"]
-    return client.post("/pair", json={"code": code, "device_name": "laptop"}).json()["token"]
+    token = client.post("/pair", json=pair_body(code, instance, label=label)).json()["token"]
+    return {"Authorization": f"Bearer {token}", "X-Oppwire-Instance": instance}
 
 
 @pytest.fixture
-def dev(device_token):
-    return {"Authorization": f"Bearer {device_token}"}
+def dev(client, admin):
+    return pair_extension(client, admin)
+
+
+@pytest.fixture
+def device_token(dev):
+    return dev["Authorization"].split(" ", 1)[1]
 
 
 def make_post(i: int = 1, **kw):

@@ -8,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
-from ..deps import get_db, require_device
-from ..models import Device, Post
+from ..deps import get_db, require_extension
+from ..models import PairedExtension, Post
 from ..schemas import IngestRequest, IngestResponse, PostIn
 
 log = logging.getLogger("oppwire.ingest")
@@ -36,7 +36,7 @@ def _upsert(db: Session, posts: list[PostIn]) -> tuple[int, int]:
 
 
 @router.post("/ingest", response_model=IngestResponse)
-def ingest(body: IngestRequest, device: Device = Depends(require_device), db: Session = Depends(get_db)):
+def ingest(body: IngestRequest, ext: PairedExtension = Depends(require_extension), db: Session = Depends(get_db)):
     try:
         accepted, dupes = _upsert(db, body.posts)
         db.commit()
@@ -44,5 +44,5 @@ def ingest(body: IngestRequest, device: Device = Depends(require_device), db: Se
         db.rollback()
         accepted, dupes = _upsert(db, body.posts)
         db.commit()
-    log.info("ingest", extra={"event": "ingest", "device_id": device.id, "accepted": accepted, "duplicates": dupes})
+    log.info("ingest", extra={"event": "ingest", "extension_id": ext.id, "accepted": accepted, "duplicates": dupes})
     return IngestResponse(accepted=accepted, duplicates=dupes)

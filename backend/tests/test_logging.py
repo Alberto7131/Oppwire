@@ -1,16 +1,15 @@
 import logging
 
-from conftest import make_post
+from conftest import make_post, pair_body
 from oppwire.logging_setup import JsonFormatter
 
 
-def test_no_post_text_or_tokens_in_logs(client, admin, caplog, device_token):
+def test_no_post_text_or_tokens_in_logs(client, admin, caplog, dev, device_token):
     caplog.set_level(logging.DEBUG)
     secret_text = "SECRET-POST-BODY-xyz"
-    client.post("/ingest", json={"posts": [make_post(1, text=secret_text)]},
-                headers={"Authorization": f"Bearer {device_token}"})
+    client.post("/ingest", json={"posts": [make_post(1, text=secret_text)]}, headers=dev)
     client.get("/admin/posts", params={"q": secret_text}, headers=admin)
-    client.post("/pair", json={"code": "000000", "device_name": "x"})
+    client.post("/pair", json=pair_body("000000", label="x"))
     fmt = JsonFormatter()
     blob = "\n".join(fmt.format(r) for r in caplog.records if r.name.startswith("oppwire"))
     assert "oppwire.http" in blob

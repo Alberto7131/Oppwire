@@ -62,8 +62,11 @@ class IngestResponse(BaseModel):
 
 
 class PairRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     code: str = Field(pattern=r"^\d{6}$")
-    device_name: str = Field(min_length=1, max_length=64)
+    extension_instance_id: str = Field(pattern=r"^[A-Za-z0-9_-]{16,64}$")
+    browser: str = Field(min_length=1, max_length=32)
+    profile_label: str = Field(min_length=1, max_length=64)
 
 
 class PairResponse(BaseModel):
@@ -75,13 +78,14 @@ class PairingCodeResponse(BaseModel):
     expires_at: datetime
 
 
-class DeviceOut(BaseModel):
+class ExtensionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    name: str
-    created_at: datetime
+    browser: str
+    profile_label: str
+    paired_at: datetime
     last_seen_at: datetime | None
-    revoked: bool
+    status: str
 
 
 class ClassificationOut(BaseModel):

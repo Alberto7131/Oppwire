@@ -9,12 +9,19 @@ def test_auth_required(client, admin):
     assert client.post("/ingest", json=body, headers={"Authorization": "Basic abc"}).status_code == 401
 
 
-def test_revoked_token_rejected(client, admin, dev):
+def test_unpaired_extension_rejected(client, admin, dev):
     assert client.post("/ingest", json={"posts": []}, headers=dev).status_code == 200
-    did = client.get("/admin/devices", headers=admin).json()[0]["id"]
-    assert client.delete(f"/admin/devices/{did}", headers=admin).status_code == 204
+    eid = client.get("/admin/extensions", headers=admin).json()[0]["id"]
+    assert client.delete(f"/admin/extensions/{eid}", headers=admin).status_code == 204
     assert client.post("/ingest", json={"posts": []}, headers=dev).status_code == 401
-    assert client.delete("/admin/devices/999", headers=admin).status_code == 404
+    assert client.delete("/admin/extensions/999", headers=admin).status_code == 404
+
+
+def test_token_alone_or_wrong_instance_is_rejected(client, dev):
+    body = {"posts": [make_post()]}
+    token_only = {"Authorization": dev["Authorization"]}
+    assert client.post("/ingest", json=body, headers=token_only).status_code == 401
+    assert client.post("/ingest", json=body, headers={**dev, "X-Oppwire-Instance": "inst-unknown000000000"}).status_code == 401
 
 
 def test_ingest_idempotent(client, dev, admin):
@@ -68,9 +75,9 @@ def test_one_invalid_post_rejects_whole_batch(client, dev, admin):
 
 
 def test_updates_last_seen(client, dev, admin):
-    assert client.get("/admin/devices", headers=admin).json()[0]["last_seen_at"] is None
+    assert client.get("/admin/extensions", headers=admin).json()[0]["last_seen_at"] is None
     client.post("/ingest", json={"posts": []}, headers=dev)
-    assert client.get("/admin/devices", headers=admin).json()[0]["last_seen_at"] is not None
+    assert client.get("/admin/extensions", headers=admin).json()[0]["last_seen_at"] is not None
 
 
 def test_naive_timestamps_treated_as_utc(client, dev, admin):

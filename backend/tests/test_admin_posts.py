@@ -13,7 +13,7 @@ def _seed(client, dev, n=5):
 def test_admin_only(client, dev):
     assert client.get("/admin/posts").status_code == 401
     assert client.get("/admin/posts", headers=dev).status_code == 401
-    assert client.get("/admin/devices", headers=dev).status_code == 401
+    assert client.get("/admin/extensions", headers=dev).status_code == 401
 
 
 def test_keyset_pagination_covers_everything_once(client, dev, admin):

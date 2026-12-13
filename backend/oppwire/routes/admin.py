@@ -8,23 +8,23 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ..deps import get_db, require_admin
-from ..models import Classification, Device, Post
-from ..schemas import DeviceOut, PostOut, PostPage
+from ..models import Classification, PairedExtension, Post
+from ..schemas import ExtensionOut, PostOut, PostPage
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
 
-@router.get("/devices", response_model=list[DeviceOut])
-def list_devices(db: Session = Depends(get_db)):
-    return db.scalars(select(Device).order_by(Device.id)).all()
+@router.get("/extensions", response_model=list[ExtensionOut])
+def list_extensions(db: Session = Depends(get_db)):
+    return db.scalars(select(PairedExtension).where(PairedExtension.status == "paired").order_by(PairedExtension.id)).all()
 
 
-@router.delete("/devices/{device_id}", status_code=204)
-def revoke_device(device_id: int, db: Session = Depends(get_db)):
-    device = db.get(Device, device_id)
-    if device is None:
-        raise HTTPException(404, "no such device")
-    device.revoked = True
+@router.delete("/extensions/{ext_id}", status_code=204)
+def unpair_extension(ext_id: int, db: Session = Depends(get_db)):
+    ext = db.get(PairedExtension, ext_id)
+    if ext is None or ext.status != "paired":
+        raise HTTPException(404, "no such paired extension")
+    ext.status, ext.token_hash = "removed", None
     db.commit()
     return Response(status_code=204)
 
