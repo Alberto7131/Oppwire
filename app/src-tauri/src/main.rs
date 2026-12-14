@@ -140,11 +140,20 @@ fn main() {
     };
     spawn_backend(port, backend.phase.clone(), backend.child.clone());
 
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    // Only builds made with an update key carry the config the updater needs; on Linux only an AppImage can replace itself.
+    let updates = context.config().plugins.0.contains_key("updater")
+        && (!cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some());
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init());
+    if updates {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .manage(backend)
         .invoke_handler(tauri::generate_handler![backend_info, start_backend, stop_backend])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Oppwire")
         .run(|app, event| {
             if let RunEvent::Exit = event {

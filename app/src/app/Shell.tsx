@@ -21,6 +21,7 @@ import { openOriginal, usePostActions } from './actions';
 import { useVisiblePosts } from './hooks';
 import type { Route } from './routes';
 import { useSelection } from './selection';
+import { useUpdate } from './useUpdate';
 import { useKeymap } from './useKeymap';
 
 const NAV: { route: Route; label: string; icon: IconName }[] = [
@@ -45,6 +46,7 @@ export function Shell() {
   const { all, open } = useVisiblePosts();
   const sel = useSelection();
   const act = usePostActions();
+  const update = useUpdate();
   const selected = all.find((p) => p.id === sel.selectedId) ?? null;
 
   const go = (r: Route) => { sel.select(null); sel.closeDetail(); setRoute(r); };
@@ -107,7 +109,12 @@ export function Shell() {
         </nav>
         <main className="main">
           <div className="column">
-            {banner ? (
+            {update.version && (update.busy || !banner) ? (
+              <div className="column__banner">
+                <Banner tone={update.error ? 'error' : 'info'} title={`Oppwire ${update.version} is available.`}
+                  action={<><Button size="sm" disabled={update.busy} onClick={update.install}>{update.busy ? 'Updating…' : 'Update and restart'}</Button><Button variant="ghost" size="sm" disabled={update.busy} onClick={update.later}>Later</Button></>}>{update.error}</Banner>
+              </div>
+            ) : banner ? (
               <div className="column__banner">
                 <Banner tone={banner.tone} title={banner.title} action={'to' in banner && banner.to ? <Button size="sm" onClick={() => go(banner.to)}>{banner.cta}</Button> : undefined}>{banner.body}</Banner>
               </div>

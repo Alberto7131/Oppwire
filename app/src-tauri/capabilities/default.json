@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core APIs, window dragging for the overlay title bar, and opening external links in the system browser.",
+  "description": "Main window: core APIs, window dragging for the overlay title bar, opening external links in the system browser, and updating the app.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-start-dragging", "opener:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "opener:default", "updater:default", "process:allow-restart"]
 }
