@@ -5,11 +5,17 @@ cd "$(dirname "$0")/../.."
 triple="$(rustc -vV | sed -n 's/^host: //p')"
 ext=""; case "$triple" in *windows*) ext=".exe";; esac
 cd backend  # PyInstaller resolves relative --add-data against --specpath, so the paths below are absolute
+work="$(mktemp -d)"; root="$PWD"
+if command -v cygpath >/dev/null; then work="$(cygpath -m "$work")"; root="$(cygpath -m "$root")"; fi  # Git Bash on Windows
+sign=()  # macOS: the libraries packed inside the binary must carry the same signature as the app
+if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  sign=(--codesign-identity "$APPLE_SIGNING_IDENTITY" --osx-entitlements-file "$root/../app/src-tauri/entitlements.plist")
+fi
 uv run --with pyinstaller pyinstaller --noconfirm --clean --onefile --name oppwire-backend \
-  --add-data "$PWD/prompts:prompts" --add-data "$PWD/oppwire/migrations:oppwire/migrations" \
+  --add-data "$root/prompts:prompts" --add-data "$root/oppwire/migrations:oppwire/migrations" \
   --collect-submodules uvicorn --collect-submodules keyring.backends --collect-submodules alembic \
   --collect-submodules yt_dlp --collect-all yt_dlp_ejs --collect-data faster_whisper --collect-all ctranslate2 \
-  --distpath ../app/src-tauri/binaries --workpath /tmp/oppwire-pyi --specpath /tmp/oppwire-pyi \
+  --distpath ../app/src-tauri/binaries --workpath "$work" --specpath "$work" ${sign[@]+"${sign[@]}"} \
   sidecar_entry.py
 mv "../app/src-tauri/binaries/oppwire-backend$ext" "../app/src-tauri/binaries/oppwire-backend-$triple$ext"
 echo "sidecar built: app/src-tauri/binaries/oppwire-backend-$triple$ext"

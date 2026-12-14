@@ -49,3 +49,9 @@ def test_a_taken_port_is_reported_instead_of_a_token(tmp_path):
         out, _ = proc.communicate(timeout=30)
     assert proc.returncode == 1
     assert out.startswith("OPPWIRE_ERROR=Port ") and "OPPWIRE_ADMIN_TOKEN" not in out
+
+
+def test_the_apps_pipe_is_moved_off_stdin():
+    code = "import os; from oppwire.lifetime import claim_stdin; pipe = claim_stdin(); print(os.read(0, 1), pipe.read(1))"
+    done = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, input=b"x", capture_output=True, timeout=30)
+    assert done.stdout.split() == [b"b''", b"b'x'"], done.stderr

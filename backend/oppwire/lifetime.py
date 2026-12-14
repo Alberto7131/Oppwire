@@ -23,6 +23,16 @@ def bind(port: int) -> socket.socket:
     return sock
 
 
+def claim_stdin():
+    """Moves the app's pipe off stdin. On Windows a read pending on stdin can hang library loading and
+    process creation, and programs we start must not inherit the pipe."""
+    pipe = os.dup(0)
+    null = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null, 0)
+    os.close(null)
+    return open(pipe, "rb", buffering=0)
+
+
 def watch(stream, stop: Callable[[], None], hard_exit: Callable[[], None], grace: float = 3.0) -> None:
     """The app holds the other end of `stream` and never writes to it, so end of file means it is gone,
     however it went. A transcription or download in a thread cannot be interrupted, hence the hard exit."""

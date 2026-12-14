@@ -1,0 +1,53 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Backend tests
+        working-directory: backend
+        run: uv run --python 3.12 pytest -q
+      - name: App tests
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run build
+      - name: Extension tests
+        if: runner.os == 'Linux'
+        working-directory: extension
+        run: |
+          npm ci
+          npm test
+      - name: Check the Rust shell
+        if: runner.os == 'Linux'
+        working-directory: app/src-tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          # tauri-build wants the sidecar to exist; a check never runs it
+          mkdir -p binaries && touch "binaries/oppwire-backend-$(rustc -vV | sed -n 's/^host: //p')"
+          cargo check

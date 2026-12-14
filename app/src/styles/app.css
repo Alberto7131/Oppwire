@@ -8,6 +8,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 .titlebar { flex: none; height: var(--titlebar-height); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: 0 var(--space-16) 0 calc(var(--space-64) + var(--space-16)); background: var(--bg); border-bottom: 1px solid var(--border); user-select: none; }
+.no-traffic-lights .titlebar { padding-left: var(--space-16); }
 .titlebar__title { margin-right: auto; color: var(--text-faint); pointer-events: none; }
 .shell { flex: 1; min-height: 0; display: flex; }
 

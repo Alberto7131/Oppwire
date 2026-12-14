@@ -81,7 +81,14 @@ fn backend_command() -> std::io::Result<Command> {
         // Bundled sidecar: Tauri places `externalBin` next to the app executable, without the target-triple suffix.
         let exe = std::env::current_exe()?;
         let name = if cfg!(windows) { "oppwire-backend.exe" } else { "oppwire-backend" };
-        Ok(Command::new(exe.parent().expect("exe has a parent dir").join(name)))
+        #[allow(unused_mut)]
+        let mut c = Command::new(exe.parent().expect("exe has a parent dir").join(name));
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: the sidecar is a console program
+        }
+        Ok(c)
     }
 }
 
