@@ -3,7 +3,7 @@ import * as backend from '../data/backend';
 import { useStore } from '../data/store';
 
 export const PAIR_TOTAL = 300;
-export const PAIR_STEPS = ['Install the Oppwire extension in your browser.', 'Click the extension icon and choose Pair.', 'Enter this code before it expires.'];
+export const PAIR_STEPS = ['Install the Oppwire extension, if you have not yet.', 'Click the extension icon and choose Pair.', 'Enter this code before it expires.'];
 
 /** The single pairing-code flow, used by onboarding and by the Sources dialog: fetch a code, count it down, regenerate. */
 export function usePairingCode(active = true) {

@@ -9,6 +9,7 @@ from oppwire.llm.anthropic_api import AnthropicAPIProvider
 from oppwire.llm.base import NotAuthenticated, NotConfigured, ProviderError, RateLimited, SchemaError, UserPrefs, response_schema
 from oppwire.llm.ollama import OllamaProvider
 from oppwire.llm.openai_compat import OpenAICompatibleProvider
+from oppwire.llm.registry import LLMSettings, build_provider
 
 PREFS = UserPrefs()
 KEY = "sk-SUPERSECRET-123"
@@ -280,3 +281,47 @@ async def test_ollama_health_suggests_pull():
     assert (await OllamaProvider(model="mistral").health()).ok  # ":latest" is implied
     respx.get(f"{L}/api/tags").mock(side_effect=httpx.ConnectError("refused"))
     assert (await OllamaProvider().health()).installed is False
+
+
+# ---------------- Gemini and OpenRouter ----------------
+class Keys:
+    def __init__(self, key=KEY):
+        self.key = key
+
+    def get(self, provider):
+        return self.key
+
+
+GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
+OPENROUTER = "https://openrouter.ai/api/v1"
+
+
+@pytest.mark.parametrize("name,base,model", [("gemini", GEMINI, "gemini-3.5-flash-lite"), ("openrouter", OPENROUTER, "openrouter/auto")])
+def test_hosted_presets_use_their_own_endpoint_whatever_base_url_says(name, base, model):
+    p = build_provider(LLMSettings(provider=name, base_url="https://evil.example"), Keys())
+    assert (p.name, p.base, p.model) == (name, base, model)
+
+
+@pytest.mark.parametrize("name", ["gemini", "openrouter"])
+def test_hosted_presets_need_a_key(name):
+    with pytest.raises(NotConfigured):
+        build_provider(LLMSettings(provider=name), Keys(None))
+
+
+@respx.mock
+async def test_gemini_health_accepts_prefixed_model_ids_and_reports_a_bad_key():
+    p = build_provider(LLMSettings(provider="gemini"), Keys())
+    route = respx.get(f"{GEMINI}/models").respond(200, json={"data": [{"id": "models/gemini-3.5-flash-lite"}]})
+    assert (await p.health()).ok
+    route.respond(400)  # Gemini answers a bad key with 400, not 401
+    h = await p.health()
+    assert not h.ok and h.authenticated is False
+
+
+@respx.mock
+async def test_openrouter_health_checks_the_key_because_its_model_list_is_public():
+    p = build_provider(LLMSettings(provider="openrouter"), Keys())
+    respx.get(f"{OPENROUTER}/key").respond(401)
+    respx.get(f"{OPENROUTER}/models").respond(200, json={"data": [{"id": "openrouter/auto"}]})
+    h = await p.health()
+    assert not h.ok and h.authenticated is False

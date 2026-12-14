@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { PAIR_STEPS, PAIR_TOTAL, usePairingCode } from '../app/usePairingCode';
 import { useStore } from '../data/store';
 import { Button, Dialog, PairingCode } from '../ui';
+import { ExtensionInstall } from './ExtensionInstall';
 
 /** Shows a pairing code with a 5-minute countdown the parent ticks every second, and closes when a new browser connects. */
 export function PairingDialog({ onClose }: { onClose: () => void }) {
@@ -27,6 +28,7 @@ export function PairingDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Pair new browser" description="Oppwire only accepts posts from browsers you pair." onClose={onClose}
       footer={<Button variant="ghost" onClick={onClose}>Cancel</Button>}>
+      <details><summary className="body-sm">Extension not installed yet?</summary><ExtensionInstall /></details>
       {error ? <p className="body-sm" role="alert">{error}</p> : (
         <PairingCode code={code} secondsLeft={secondsLeft} totalSeconds={PAIR_TOTAL} steps={PAIR_STEPS}
           onCopy={() => { void navigator.clipboard?.writeText(code); toast({ title: 'Code copied' }); }} onRegenerate={() => void regenerate()} />

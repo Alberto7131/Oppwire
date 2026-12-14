@@ -39,7 +39,7 @@ export interface SourceInfo { source: Source; enabled: boolean; lastSynced: stri
 
 export interface PairedBrowser { id: number | string; name: string; meta: string; online: boolean; lastSeen: string; current: boolean }
 
-export type ProviderId = 'off' | 'claude_cli' | 'anthropic' | 'openai_compat' | 'ollama';
+export type ProviderId = 'off' | 'claude_cli' | 'anthropic' | 'openai_compat' | 'gemini' | 'openrouter' | 'ollama';
 
 export interface Provider {
   id: ProviderId;

@@ -5,7 +5,7 @@ import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
 
 SERVICE = "oppwire"
-KEYED_PROVIDERS = ("anthropic", "openai_compat")
+KEYED_PROVIDERS = ("anthropic", "openai_compat", "gemini", "openrouter")
 
 
 class SecretStoreError(Exception):

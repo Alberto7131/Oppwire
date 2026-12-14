@@ -7,6 +7,7 @@ import type { ProviderId } from '../data/types';
 import wordmark from '../assets/oppwire-horizontal-on-dark.svg';
 import wordmarkLight from '../assets/oppwire-horizontal.svg';
 import { useTheme } from '../lib/theme';
+import { ExtensionInstall } from './ExtensionInstall';
 import { Banner, Button, ChipInput, PairingCode, ProviderCard, Stepper } from '../ui';
 
 const STEPS = ['Welcome', 'Install & pair', 'Pick interests', 'AI provider'];
@@ -42,6 +43,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {step === 1 ? (
           <div className="stack">
             <h1 className="title-lg">Install the extension and pair it</h1>
+            <ExtensionInstall />
             <PairingCode code={code} secondsLeft={secondsLeft} totalSeconds={PAIR_TOTAL} steps={PAIR_STEPS}
               onCopy={() => void navigator.clipboard?.writeText(code)} onRegenerate={() => void regenerate()} />
           </div>

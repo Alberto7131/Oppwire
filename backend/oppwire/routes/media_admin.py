@@ -11,7 +11,7 @@ from ..media.settings import MediaSettings, load_media_settings, save_media_sett
 from ..media.tesseract import find_tesseract
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
-_VISION = {"anthropic", "openai_compat", "ollama"}  # providers with read_image
+_VISION = {"anthropic", "openai_compat", "gemini", "openrouter", "ollama"}  # providers with read_image
 
 
 def _view(request: Request, db: Session) -> dict:

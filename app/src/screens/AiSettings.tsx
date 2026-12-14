@@ -8,7 +8,7 @@ import { Banner, Button, ProviderCard, Slider, StatusPill, TextField } from '../
 
 const MOCK: LlmView = {
   settings: { provider: 'off', model: '', base_url: '', batch_size: 30, priority_threshold: 3, confidence_threshold: 0.6, max_batches_per_hour: 20, timeout_seconds: 120, prefs: { interests: [], avoid: [] } },
-  has_key: { anthropic: false, openai_compat: false },
+  has_key: { anthropic: false, openai_compat: false, gemini: false, openrouter: false },
   worker: { last_run_at: null, last_error: null, classified_total: 0, batches_last_hour: 0, paused_for_seconds: 0 },
 };
 // Mock mode has no backend to test against, so it walks through the three failure shapes the UI has to show.
@@ -135,7 +135,7 @@ export function AiSettings() {
           <div className="panel panel--pad form">
             <div className="form__grid">
               <TextField label="Model" mono value={draft.model} placeholder={provider.defaultModel || 'Model name'} onChange={(e) => set('model', e.target.value)} />
-              {provider.id !== 'claude_cli' ? <TextField label="Base URL" mono value={draft.base_url} placeholder={provider.defaultBaseUrl || 'https://'} onChange={(e) => set('base_url', e.target.value)} /> : null}
+              {!['claude_cli', 'gemini', 'openrouter'].includes(provider.id) ? <TextField label="Base URL" mono value={draft.base_url} placeholder={provider.defaultBaseUrl || 'https://'} onChange={(e) => set('base_url', e.target.value)} /> : null}
             </div>
             {provider.keyed ? (
               <form className="stack--md stack" onSubmit={(e) => { e.preventDefault(); void saveKey(e.currentTarget); }}>

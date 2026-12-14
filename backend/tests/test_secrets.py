@@ -31,7 +31,7 @@ def test_key_is_never_returned_by_any_api(client, admin, dev):
                  client.get("/admin/posts", headers=admin), client.post("/admin/llm/test", headers=admin)]
     for r in responses:
         assert KEY not in r.text
-    assert saved.json()["has_key"] == {"anthropic": True, "openai_compat": True}
+    assert saved.json()["has_key"] == {"anthropic": True, "openai_compat": True, "gemini": False, "openrouter": False}
 
 
 def test_key_is_not_in_sqlite_or_config_files(client, admin, config):

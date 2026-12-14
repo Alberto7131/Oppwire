@@ -51,6 +51,8 @@ export const PROVIDERS: Provider[] = [
   { id: 'claude_cli', name: 'Claude subscription', description: 'Uses the Claude Code CLI on this machine, signed in with your Claude account.', icon: 'command', cloud: true, keyed: false, defaultModel: 'haiku', defaultBaseUrl: '' },
   { id: 'anthropic', name: 'Anthropic API key', description: 'Calls the Anthropic API with a key you provide.', icon: 'key-round', cloud: true, keyed: true, defaultModel: 'claude-haiku-5-5', defaultBaseUrl: '' },
   { id: 'openai_compat', name: 'OpenAI-compatible', description: 'Any server that speaks the OpenAI chat API.', icon: 'plug', cloud: true, keyed: true, defaultModel: '', defaultBaseUrl: 'https://api.openai.com/v1' },
+  { id: 'gemini', name: 'Gemini API key', description: 'Calls the Google Gemini API with a key you provide.', icon: 'key-round', cloud: true, keyed: true, defaultModel: 'gemini-3.5-flash-lite', defaultBaseUrl: '' },
+  { id: 'openrouter', name: 'OpenRouter', description: 'Many models behind one key. Auto routing bills at the price of the model it picks.', icon: 'plug', cloud: true, keyed: true, defaultModel: 'openrouter/auto', defaultBaseUrl: '' },
   { id: 'ollama', name: 'Local (Ollama / LM Studio)', description: 'Runs a model on this machine. Post text stays here.', icon: 'cpu', cloud: false, keyed: false, defaultModel: '', defaultBaseUrl: 'http://127.0.0.1:11434' },
 ];
 

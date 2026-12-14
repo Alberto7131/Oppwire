@@ -12,7 +12,13 @@ from .ollama import OllamaProvider
 from .openai_compat import OpenAICompatibleProvider
 from .secrets_store import SecretStore
 
-ProviderName = Literal["off", "claude_cli", "anthropic", "openai_compat", "ollama"]
+ProviderName = Literal["off", "claude_cli", "anthropic", "openai_compat", "gemini", "openrouter", "ollama"]
+
+# Hosted presets: (base URL, default model). The URL is fixed so a stored key only ever goes to its own service.
+HOSTED = {
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite"),
+    "openrouter": ("https://openrouter.ai/api/v1", "openrouter/auto"),
+}
 
 
 class LLMSettings(BaseModel):
@@ -47,6 +53,11 @@ def build_provider(s: LLMSettings, secrets: SecretStore) -> LLMProvider:
             return AnthropicAPIProvider(api_key=secrets.get("anthropic"), model=s.model, timeout=t, base_url=s.base_url or None)
         case "openai_compat":
             return OpenAICompatibleProvider(base_url=s.base_url, api_key=secrets.get("openai_compat"), model=s.model, timeout=t)
+        case "gemini" | "openrouter":
+            base, model = HOSTED[s.provider]
+            if not (key := secrets.get(s.provider)):
+                raise NotConfigured("Store an API key for this provider first.")
+            return OpenAICompatibleProvider(base_url=base, api_key=key, model=s.model or model, timeout=t, name=s.provider)
         case "ollama":
             return OllamaProvider(base_url=s.base_url or None, model=s.model or None, timeout=max(t, 300))
     raise NotConfigured(f"unknown provider {s.provider}")

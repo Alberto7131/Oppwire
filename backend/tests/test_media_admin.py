@@ -27,7 +27,7 @@ def test_unknown_reader_is_422(client, admin):
     assert client.put("/admin/settings/media", json={"reader": "magic"}, headers=admin).status_code == 422
 
 
-@pytest.mark.parametrize("provider,can", [("anthropic", True), ("ollama", True), ("openai_compat", True), ("claude_cli", False)])
+@pytest.mark.parametrize("provider,can", [("anthropic", True), ("ollama", True), ("openai_compat", True), ("gemini", True), ("openrouter", True), ("claude_cli", False)])
 def test_ai_reading_follows_the_provider(client, admin, provider, can):
     client.put("/admin/settings/llm", json={"provider": provider}, headers=admin)
     assert client.get("/admin/settings/media", headers=admin).json()["ai_reading"] is can

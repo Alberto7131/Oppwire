@@ -18,7 +18,8 @@ def _retry_after(r: httpx.Response) -> float | None:
 class OpenAICompatibleProvider:
     name = "openai_compat"
 
-    def __init__(self, base_url: str | None, api_key: str | None, model: str | None, timeout: float = 120):
+    def __init__(self, base_url: str | None, api_key: str | None, model: str | None, timeout: float = 120, name: str = "openai_compat"):
+        self.name = name
         if not base_url or not model:
             raise NotConfigured("Base URL and model are required for an OpenAI-compatible provider.")
         self.base, self.model, self.timeout = base_url.rstrip("/"), model, timeout
@@ -84,16 +85,20 @@ class OpenAICompatibleProvider:
         s = ProviderStatus(provider=self.name, ok=False, installed=True)
         try:
             async with httpx.AsyncClient(timeout=15) as client:
+                if self.name == "openrouter":  # its model list is public, so it says nothing about the key
+                    r = await client.get(f"{self.base}/key", headers=self._headers)
+                    if r.status_code in (401, 403):
+                        return s.model_copy(update={"authenticated": False, "message": "The endpoint rejected the API key."})
                 r = await client.get(f"{self.base}/models", headers=self._headers)
         except httpx.HTTPError as e:
             return s.model_copy(update={"installed": False, "message": f"Could not reach {self.base} ({type(e).__name__}).",
                                         "hint": "Check the base URL and that the server is running."})
-        if r.status_code in (401, 403):
+        if r.status_code in (401, 403) or (self.name == "gemini" and r.status_code == 400):
             return s.model_copy(update={"authenticated": False, "message": "The endpoint rejected the API key."})
         if r.status_code >= 400:  # some servers have no /models: reachable is the best we can say
             return s.model_copy(update={"ok": True, "message": f"Endpoint reachable (no model list, HTTP {r.status_code})."})
         try:
-            ids = {m.get("id") for m in r.json().get("data", [])}
+            ids = {str(m.get("id")).removeprefix("models/") for m in r.json().get("data", [])}
         except (ValueError, AttributeError):
             ids = set()
         if ids and self.model not in ids:
