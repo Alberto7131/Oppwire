@@ -1,0 +1,16 @@
+---
+import Footer from '../components/Footer.astro';
+import Nav from '../components/Nav.astro';
+import { ui } from '../content/site';
+import Base from './Base.astro';
+
+const { frontmatter } = Astro.props;
+---
+<Base title={`${frontmatter.title} - Oppwire`} description={frontmatter.description}>
+  <a class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent" href="#main">{ui.skip}</a>
+  <Nav />
+  <main id="main" class="wrap !max-w-3xl py-10">
+    <article class="prose"><slot /></article>
+  </main>
+  <Footer />
+</Base>

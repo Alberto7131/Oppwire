@@ -169,6 +169,12 @@ Collecting data from social platforms may conflict with their terms of service. 
 
 Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
+## Contributors
+
+<a href="https://github.com/chethanyadav456/Oppwire/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=chethanyadav456/Oppwire" alt="Oppwire contributors" />
+</a>
+
 ## License
 
 [Apache License 2.0](LICENSE). Copyright 2026 Chethan Yadav.

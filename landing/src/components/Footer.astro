@@ -20,5 +20,10 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
       </nav>
     ))}
   </div>
-  <p class="wrap mt-10 border-t border-line pt-6 text-xs text-muted">{footer.legal}</p>
+  <p class="wrap mt-10 border-t border-line pt-6 text-xs text-muted">{footer.legal}
+    <a class="ml-3 hover:text-ink" href={href('privacy/', base)}>Privacy Policy</a>
+    <a class="ml-3 hover:text-ink" href={href('terms/', base)}>Terms and Conditions</a>
+    <a class="ml-3 hover:text-ink" href={href('cookies/', base)}>Cookie Policy</a>
+    <a class="ml-3 hover:text-ink" href={href('disclaimer/', base)}>Disclaimer</a>
+  </p>
 </footer>
