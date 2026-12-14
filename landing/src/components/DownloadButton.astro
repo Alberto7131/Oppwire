@@ -1,0 +1,36 @@
+---
+import { Download } from '@lucide/astro';
+import { downloads, links } from '../content/site';
+import Brand from './Brand.astro';
+
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+---
+<a class:list={['btn btn-primary', compact && '!min-h-10 !px-4 text-sm']} href={links.download} data-download={compact ? 'compact' : 'full'}>
+  <span data-os="none" class="contents"><Download size={18} /></span>
+  <span data-os="mac" class="hidden"><Brand name="apple" size={18} /></span>
+  <span data-os="windows" class="hidden"><Brand name="windows" size={18} /></span>
+  <span data-os="linux" class="hidden"><Brand name="linux" size={18} /></span>
+  <span data-label>{downloads.button}</span>
+</a>
+<script>
+  import { detectOs } from '../content/os.mjs';
+  import { downloads } from '../content/site';
+
+  async function offer() {
+    const os = detectOs(navigator.userAgent, navigator.maxTouchPoints);
+    if (!os) return;
+    // Only Chromium can tell an Intel Mac apart; elsewhere the list under the button covers it.
+    const hints = (navigator as { userAgentData?: { getHighEntropyValues(k: string[]): Promise<{ architecture?: string }> } }).userAgentData;
+    const intel = os === 'mac' && (await hints?.getHighEntropyValues(['architecture']))?.architecture === 'x86';
+    const file = downloads.files[intel ? 'macIntel' : os as 'mac' | 'windows' | 'linux'];
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('[data-download]')) {
+      a.href = file.url;
+      for (const icon of a.querySelectorAll<HTMLElement>('[data-os]')) icon.className = icon.dataset.os === os ? 'contents' : 'hidden';
+      const long = `${downloads.buttonFor} ${file.os}`;
+      a.setAttribute('aria-label', long);
+      if (a.dataset.download === 'full') a.querySelector('[data-label]')!.textContent = long;
+    }
+  }
+  void offer();
+</script>

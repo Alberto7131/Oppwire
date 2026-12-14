@@ -1,0 +1,51 @@
+---
+import Footer from '../components/Footer.astro';
+import Nav from '../components/Nav.astro';
+import { docs, href, ui } from '../content/site';
+import Base from './Base.astro';
+
+const { frontmatter, headings } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const pages = docs.groups.flatMap((g) => g.pages);
+const path = (slug: string) => href(slug ? `docs/${slug}/` : 'docs/', base);
+const current = Astro.url.pathname.replace(/\/?$/, '/');
+const at = pages.findIndex((p) => path(p.slug) === current);
+const prev = pages[at - 1];
+const next = pages[at + 1];
+const toc = headings.filter((h: { depth: number }) => h.depth === 2);
+---
+<Base title={`${frontmatter.title} - Oppwire docs`} description={frontmatter.description}>
+  <a class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent" href="#main">{ui.skip}</a>
+  <Nav />
+  <div class="wrap !max-w-[84rem] gap-10 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_13rem]">
+    <details class="mt-4 rounded-md border border-line p-3 lg:hidden">
+      <summary class="cursor-pointer text-sm font-medium">{docs.menu}</summary>
+      <nav aria-label={docs.menu} class="mt-2">
+        {pages.map((p) => <a class="side-link" href={path(p.slug)} aria-current={path(p.slug) === current ? 'page' : undefined}>{p.title}</a>)}
+      </nav>
+    </details>
+    <nav aria-label={docs.label} class="sticky top-16 hidden max-h-[calc(100vh-4rem)] self-start overflow-y-auto py-8 lg:block">
+      {docs.groups.map((g) => (
+        <div class="mb-6">
+          <p class="mb-2 px-3 text-sm font-semibold">{g.title}</p>
+          {g.pages.map((p) => <a class="side-link" href={path(p.slug)} aria-current={path(p.slug) === current ? 'page' : undefined}>{p.title}</a>)}
+        </div>
+      ))}
+    </nav>
+    <main id="main" class="min-w-0 max-w-3xl py-10">
+      <article class="prose"><slot /></article>
+      <p class="mt-12 text-sm"><a class="link" href={`${docs.editBase}${pages[at]?.slug || 'index'}.md`}>{docs.edit}</a></p>
+      <div class="mt-6 flex flex-wrap justify-between gap-3 border-t border-line pt-6">
+        {prev && <a class="btn btn-secondary" rel="prev" href={path(prev.slug)}>{docs.prev}: {prev.title}</a>}
+        {next && <a class="btn btn-secondary ml-auto" rel="next" href={path(next.slug)}>{docs.next}: {next.title}</a>}
+      </div>
+    </main>
+    {toc.length > 0 && (
+      <nav aria-label={docs.onThisPage} class="sticky top-16 hidden self-start py-10 text-sm xl:block">
+        <p class="mb-2 font-semibold">{docs.onThisPage}</p>
+        {toc.map((h: { slug: string; text: string }) => <a class="block py-1 text-muted hover:text-ink" href={`#${h.slug}`}>{h.text}</a>)}
+      </nav>
+    )}
+  </div>
+  <Footer />
+</Base>

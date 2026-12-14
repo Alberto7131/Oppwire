@@ -1,8 +1,8 @@
 ---
-import { Download } from '@lucide/astro';
-import { hero, links } from '../content/site';
+import { downloads, hero, links } from '../content/site';
 import AppWindow from './AppWindow.astro';
 import Brand from './Brand.astro';
+import DownloadButton from './DownloadButton.astro';
 ---
 <section class="relative isolate overflow-x-clip pt-16 pb-20 sm:pt-24">
   <div class="backdrop" aria-hidden="true"></div>
@@ -10,10 +10,14 @@ import Brand from './Brand.astro';
     <h1 class="mx-auto max-w-4xl text-[clamp(2.5rem,7.5vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.035em]">{hero.title}</h1>
     <p class="lead mx-auto mt-6 text-lg">{hero.sub}</p>
     <div class="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
-      <a class="btn btn-primary" href={links.download}><Download size={18} />{hero.primary}</a>
+      <DownloadButton />
       <a class="btn btn-secondary" href={links.repo}><Brand name="github" size={18} />{hero.secondary}</a>
     </div>
     <p class="mt-4 font-mono text-xs text-muted">{hero.note}</p>
+    <p class="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-x-4 text-xs text-muted">
+      <span>{downloads.others}</span>
+      {Object.values(downloads.files).map((f) => <a class="link" href={f.url}>{f.label}</a>)}
+    </p>
     <AppWindow />
   </div>
 </section>

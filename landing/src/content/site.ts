@@ -3,6 +3,37 @@
 export const OWNER = 'chethanyadav456';
 const REPO = `https://github.com/${OWNER}/oppwire`;
 
+// Site-relative links ('#faq', 'docs/') need the base path, or they break away from the home page.
+export const href = (to: string, base: string) => (to.startsWith('https:') ? to : base.replace(/\/?$/, '/') + to);
+
+export const docs = {
+  label: 'Documentation',
+  menu: 'Docs menu',
+  onThisPage: 'On this page',
+  prev: 'Previous',
+  next: 'Next',
+  edit: 'Edit this page on GitHub',
+  editBase: `${REPO}/edit/main/landing/src/pages/docs/`,
+  groups: [
+    { title: 'Start here', pages: [
+      { slug: '', title: 'Introduction' },
+      { slug: 'getting-started', title: 'Getting started' },
+    ] },
+    { title: 'Using Oppwire', pages: [
+      { slug: 'collecting', title: 'Collecting posts' },
+      { slug: 'ranking', title: 'Ranking and rules' },
+      { slug: 'ai', title: 'Classifier and AI' },
+      { slug: 'media', title: 'Images and video' },
+      { slug: 'shortcuts', title: 'Keyboard shortcuts' },
+    ] },
+    { title: 'Reference', pages: [
+      { slug: 'privacy', title: 'Privacy and data' },
+      { slug: 'troubleshooting', title: 'Troubleshooting' },
+      { slug: 'development', title: 'Architecture and development' },
+    ] },
+  ],
+};
+
 // TODO: set this to your form endpoint (Formspree, Buttondown, a Worker). While empty, nothing is sent.
 export const WAITLIST_ACTION = '';
 
@@ -11,8 +42,22 @@ export const links = {
   download: `${REPO}/releases/latest`,
   licence: `${REPO}/blob/main/LICENSE`,
   issues: `${REPO}/issues`,
-  readme: `${REPO}#readme`,
   starsBadge: `https://img.shields.io/github/stars/${OWNER}/oppwire?style=flat-square&label=GitHub%20stars`,
+};
+
+const asset = (name: string) => `${REPO}/releases/latest/download/Oppwire-${name}`;
+
+export const downloads = {
+  files: {
+    mac: { os: 'macOS', label: 'macOS (Apple Silicon)', url: asset('macos-arm64.dmg') },
+    macIntel: { os: 'macOS', label: 'macOS (Intel)', url: asset('macos-x64.dmg') },
+    windows: { os: 'Windows', label: 'Windows', url: asset('windows-x64-setup.exe') },
+    linux: { os: 'Linux', label: 'Linux AppImage', url: asset('linux-x64.AppImage') },
+    deb: { os: 'Linux', label: 'Linux .deb', url: asset('linux-x64.deb') },
+  },
+  button: 'Download',
+  buttonFor: 'Download for',
+  others: 'All downloads:',
 };
 
 export const meta = {
@@ -36,14 +81,13 @@ export const nav = {
     { label: 'Features', href: '#features' },
     { label: 'Self-host', href: '#self-host' },
     { label: 'FAQ', href: '#faq' },
+    { label: 'Docs', href: 'docs/' },
   ],
-  cta: 'Download',
 };
 
 export const hero = {
   title: 'Your feeds, filtered into opportunities.',
   sub: "Oppwire turns your social feeds into real-time alerts for the events, opportunities and new ideas you'd otherwise miss.",
-  primary: 'Download for desktop',
   secondary: 'View on GitHub',
   note: 'Open source. Runs on your machine. No account.',
 };
@@ -194,7 +238,7 @@ export const features = {
   },
   llm: {
     title: 'Optional LLM, your key',
-    text: 'Off by default. Add a Gemini or Claude key for richer summaries; post text then goes to that provider.',
+    text: 'Off by default. Add a Claude, Gemini, OpenRouter or OpenAI-compatible key for richer summaries; post text then goes to that provider.',
     state: 'LLM plugin: off',
     keychain: 'Keys stay in your OS keychain',
   },
@@ -264,7 +308,7 @@ export const faq = {
     },
     {
       q: 'What does it cost?',
-      a: 'The app is free and open source. A Gemini or Claude key, if you add one, is billed by that provider. Hosted sync is planned as a paid tier later.',
+      a: 'The app is free and open source. An AI provider key, if you add one, is billed by that provider. Hosted sync is planned as a paid tier later.',
     },
     {
       q: 'Which platforms does it read?',
@@ -272,7 +316,7 @@ export const faq = {
     },
     {
       q: 'Which operating systems and browsers work?',
-      a: 'The desktop app is built for macOS, and the collector is a Chrome extension. Installers for more platforms are on the roadmap. Builds are unsigned, so macOS will warn you on first launch.',
+      a: 'The desktop app runs on macOS, Windows and Linux, and the collector is an extension for Chrome and other Chromium browsers. An unsigned build makes your system warn you on first launch.',
     },
     {
       q: 'Is this allowed by the platforms?',
@@ -312,8 +356,8 @@ export const footer = {
     {
       title: 'Help',
       items: [
+        { label: 'Docs', href: 'docs/' },
         { label: 'FAQ', href: '#faq' },
-        { label: 'Read me', href: links.readme },
         { label: 'Self-host', href: '#self-host' },
       ],
     },
