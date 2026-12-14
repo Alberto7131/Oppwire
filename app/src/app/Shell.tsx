@@ -63,7 +63,7 @@ export function Shell() {
 
   // One banner at a time, most severe first.
   const banner = useMemo(() => {
-    if (store.connection === 'offline') return { tone: 'error' as const, title: `Backend offline. Retrying in ${store.retryIn}s`, body: store.backendError ?? undefined };
+    if (store.connection === 'offline') return { tone: 'error' as const, title: store.retryIn ? `Backend offline. Retrying in ${store.retryIn}s` : 'Backend could not start', body: store.backendError ?? undefined };
     const bad = store.sources.find((s) => s.enabled && s.health !== 'ok');
     if (bad) {
       const name = { linkedin: 'LinkedIn', x: 'X', instagram: 'Instagram', youtube: 'YouTube' }[bad.source];

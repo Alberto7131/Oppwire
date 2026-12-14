@@ -91,7 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let stop = false;
     const stopRef = { current: () => {} };
     (async () => {
-      try { await backend.connect(); } catch (e) { if (!stop) { setBackendError(String((e as Error).message ?? e)); setConnection('offline'); } return; }
+      try { await backend.connect(); } catch (e) { if (!stop) { setBackendError(String((e as Error).message ?? e)); setConnection('offline'); setRetryIn(0); } return; }
       if (!getSetting('feedbackBackfilled', false)) {
         for (const [id, patch] of pastFeedback(getSetting<Record<string, PostFlags>>('postFlags', {}))) outbox.add(id, patch);
         setSetting('feedbackBackfilled', true);

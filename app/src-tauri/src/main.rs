@@ -5,11 +5,13 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{Manager, RunEvent, State};
 
 const TOKEN_PREFIX: &str = "OPPWIRE_ADMIN_TOKEN=";
+const ERROR_PREFIX: &str = "OPPWIRE_ERROR=";
 const DEFAULT_PORT: u16 = 47821;
 
 #[derive(Clone, Serialize)]
@@ -38,6 +40,34 @@ fn backend_info(state: State<'_, Backend>) -> Info {
     Info { port: state.port, phase: state.phase.lock().unwrap().clone() }
 }
 
+/// Restarts the backend, after an update that stopped it did not go through.
+#[tauri::command(async)]
+fn start_backend(state: State<'_, Backend>) {
+    stop(&state.child);
+    *state.phase.lock().unwrap() = Phase::Starting;
+    spawn_backend(state.port, state.phase.clone(), state.child.clone());
+}
+
+/// Before an update is installed: a running backend would keep its file locked on Windows.
+#[tauri::command(async)]
+fn stop_backend(state: State<'_, Backend>) {
+    stop(&state.child);
+}
+
+/// Closing its stdin asks the backend to leave; the kill is for one that does not.
+fn stop(slot: &Mutex<Option<Child>>) {
+    let Some(mut child) = slot.lock().unwrap().take() else { return };
+    drop(child.stdin.take());
+    for _ in 0..50 {
+        if !matches!(child.try_wait(), Ok(None)) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn backend_command() -> std::io::Result<Command> {
     if cfg!(debug_assertions) {
         // `tauri dev`: run the backend from the repo with uv.
@@ -62,7 +92,9 @@ fn spawn_backend(port: u16, phase: Arc<Mutex<Phase>>, child_slot: Arc<Mutex<Opti
             Ok(c) => c,
             Err(e) => return fail(format!("cannot locate backend: {e}")),
         };
-        cmd.env("OPPWIRE_PORT", port.to_string()).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+        // The backend exits when this stdin pipe closes, so it cannot outlive the app, however the app ends.
+        cmd.env("OPPWIRE_PORT", port.to_string()).env("OPPWIRE_EXIT_WITH_PARENT", "1");
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => return fail(format!("cannot start backend: {e}")),
@@ -80,6 +112,9 @@ fn spawn_backend(port: u16, phase: Arc<Mutex<Phase>>, child_slot: Arc<Mutex<Opti
                     if let Some(t) = line.trim().strip_prefix(TOKEN_PREFIX) {
                         *phase.lock().unwrap() = Phase::Ready { token: t.to_string() };
                         break;
+                    }
+                    if let Some(e) = line.trim().strip_prefix(ERROR_PREFIX) {
+                        return fail(e.into());
                     }
                 }
             }
@@ -101,15 +136,12 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(backend)
-        .invoke_handler(tauri::generate_handler![backend_info])
+        .invoke_handler(tauri::generate_handler![backend_info, start_backend, stop_backend])
         .build(tauri::generate_context!())
         .expect("error while building Oppwire")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                if let Some(mut child) = app.state::<Backend>().child.lock().unwrap().take() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                }
+                stop(&app.state::<Backend>().child);
             }
         });
 }
