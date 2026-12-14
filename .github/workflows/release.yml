@@ -1,0 +1,277 @@
+name: Release
+
+# A v* tag builds every platform and leaves a draft release for you to publish.
+# A manual run builds the same files and keeps them on the run, without a release.
+# What each secret and variable is: "Releasing" in README.md. A missing one skips that step.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The tag must match the app version
+        id: version
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then tag="v$(node -p "require('./app/package.json').version")"; fi
+          version="$(node app/scripts/release.mjs check "$tag")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    permissions:
+      contents: read
+      actions: read # SignPath reads the uploaded binaries
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, label: macos-arm64, bundles: 'app,dmg' }
+          - { os: macos-15-intel, label: macos-x64, bundles: 'app,dmg' }
+          - { os: windows-latest, label: windows-x64, bundles: nsis }
+          - { os: ubuntu-22.04, label: linux-x64, bundles: 'appimage,deb' }
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      BUNDLES: ${{ matrix.bundles }}
+      UV_PYTHON: '3.12'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Apple certificate
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$IDENTITY" ]; then
+            echo "::notice::No Apple certificate: this macOS build is not signed"
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 16)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "APPLE_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: What can be signed
+        id: signing
+        env:
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_SIGNPATH: ${{ runner.os == 'Windows' && secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        working-directory: app
+        run: |
+          if [ -n "$UPDATER_PUBKEY" ] && [ "$HAS_UPDATER_KEY" = true ]; then
+            node -e '
+              const endpoint = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/latest/download/latest.json`;
+              require("fs").writeFileSync("src-tauri/tauri.updater.conf.json", JSON.stringify({
+                bundle: { createUpdaterArtifacts: true },
+                plugins: { updater: { pubkey: process.env.UPDATER_PUBKEY, endpoints: [endpoint] } },
+              }));'
+            echo "UPDATER_CONFIG=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No updater key: this build will not update itself"
+          fi
+          echo "signpath=$HAS_SIGNPATH" >> "$GITHUB_OUTPUT"
+          if [ "$RUNNER_OS" = Windows ] && [ "$HAS_SIGNPATH" != true ]; then
+            echo "::notice::No SignPath setup: this Windows build is not signed"
+          fi
+
+      - name: Freeze the backend and check that it starts
+        working-directory: app
+        run: |
+          npm ci
+          bash scripts/build-sidecar.sh
+          triple="$(rustc -vV | sed -n 's/^host: //p')"
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          echo "SIDECAR=src-tauri/binaries/oppwire-backend-$triple$ext" >> "$GITHUB_ENV"
+          uv run --no-project python ../backend/scripts/smoke_sidecar.py "src-tauri/binaries/oppwire-backend-$triple$ext"
+
+      - name: Build the installers
+        if: steps.signing.outputs.signpath != 'true'
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NO_STRIP: 'true' # stripping would cut off the archive packed inside the backend
+        run: |
+          # An empty value is not the same as an unset one to the bundler.
+          if [ -z "$APPLE_ID" ]; then unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; fi
+          npx tauri build --bundles "$BUNDLES" $UPDATER_CONFIG
+
+      # Windows with SignPath: sign the programs, pack them, then sign the installer.
+      - name: Build the Windows programs
+        if: steps.signing.outputs.signpath == 'true'
+        working-directory: app
+        run: |
+          npx tauri build --no-bundle $UPDATER_CONFIG
+          mkdir unsigned
+          cp src-tauri/target/release/oppwire.exe unsigned/
+          cp "$SIDECAR" unsigned/oppwire-backend.exe
+      - name: Upload the programs for signing
+        if: steps.signing.outputs.signpath == 'true'
+        id: programs
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-programs
+          path: app/unsigned
+      - name: Sign the programs
+        if: steps.signing.outputs.signpath == 'true'
+        uses: SignPath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          output-artifact-directory: app/signed
+      - name: Pack the signed programs
+        if: steps.signing.outputs.signpath == 'true'
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cp signed/oppwire.exe src-tauri/target/release/oppwire.exe
+          cp signed/oppwire-backend.exe "$SIDECAR"
+          cp signed/oppwire-backend.exe src-tauri/target/release/oppwire-backend.exe
+          # Patching the program now would break its signature.
+          npx tauri bundle --bundles "$BUNDLES" --no-binary-patching $UPDATER_CONFIG
+          mkdir unsigned-installer
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe unsigned-installer/
+      - name: Upload the installer for signing
+        if: steps.signing.outputs.signpath == 'true'
+        id: installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: app/unsigned-installer
+      - name: Sign the installer
+        if: steps.signing.outputs.signpath == 'true'
+        uses: SignPath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: app/signed-installer
+      - name: Put the signed installer back
+        if: steps.signing.outputs.signpath == 'true'
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          installer="$(ls src-tauri/target/release/bundle/nsis/*-setup.exe)"
+          cp signed-installer/*-setup.exe "$installer"
+          # The update signature covers the file, so it has to be made again.
+          if [ -n "$UPDATER_CONFIG" ]; then npx tauri signer sign --app-version "$VERSION" "$installer"; fi
+
+      - name: Check the backend inside the package
+        if: runner.os != 'Windows'
+        working-directory: app
+        run: |
+          bundle="$PWD/src-tauri/target/release/bundle"
+          script="$PWD/../backend/scripts/smoke_sidecar.py"
+          if [ "$RUNNER_OS" = macOS ]; then
+            uv run --no-project python "$script" "$bundle/macos/Oppwire.app/Contents/MacOS/oppwire-backend"
+          else
+            cd "$(mktemp -d)"
+            "$bundle"/appimage/*.AppImage --appimage-extract > /dev/null
+            uv run --no-project python "$script" "$PWD/squashfs-root/usr/bin/oppwire-backend"
+          fi
+
+      - name: Name the files
+        working-directory: app
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          b=src-tauri/target/release/bundle
+          mkdir ../dist
+          take() { # <path or pattern> <name ending>, with the update signature when there is one
+            cp $1 "../dist/Oppwire-$VERSION-$2"
+            if [ -f $1.sig ]; then cp $1.sig "../dist/Oppwire-$VERSION-$2.sig"; fi
+          }
+          case "$LABEL" in
+            macos-*)
+              take "$b/dmg/*.dmg" "$LABEL.dmg"
+              if [ -n "$UPDATER_CONFIG" ]; then take "$b/macos/*.app.tar.gz" "$LABEL.app.tar.gz"; fi ;;
+            windows-*)
+              take "$b/nsis/*-setup.exe" "$LABEL-setup.exe" ;;
+            linux-*)
+              take "$b/appimage/*.AppImage" "$LABEL.AppImage"
+              take "$b/deb/*.deb" "$LABEL.deb" ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.label }}
+          path: dist
+          if-no-files-found: error
+
+  release:
+    needs: [check, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Update manifest
+        env:
+          UPDATER_PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if [ -n "$UPDATER_PUBKEY" ] && [ "$HAS_UPDATER_KEY" = true ]; then
+            node app/scripts/release.mjs latest "$VERSION" "$GITHUB_REPOSITORY" dist
+          fi
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes

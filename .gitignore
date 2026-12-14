@@ -10,3 +10,4 @@ target/
 dist/
 .ruff_cache/
 app/src-tauri/gen/
+app/src-tauri/tauri.updater.conf.json
