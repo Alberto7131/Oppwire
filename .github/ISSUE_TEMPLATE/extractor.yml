@@ -1,0 +1,13 @@
+name: A site stopped working
+description: Posts from one source are missing or wrong
+labels: [extractor, good first issue]
+body:
+  - type: dropdown
+    attributes: { label: Source, options: [Instagram, LinkedIn, X, YouTube] }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What is missing or wrong, description: Do not paste other people's posts or names. }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Page type and browser, placeholder: "Home feed, Chrome 140" }
+    validations: { required: true }

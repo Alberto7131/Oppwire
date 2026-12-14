@@ -7,7 +7,14 @@
 
 <p align="center"><strong>Your feeds, filtered into opportunities.</strong></p>
 
-> 🚧 Early development: not ready for general use. The browser extension, local backend and desktop UI exist and run together, and the desktop screens read real data, but nothing is packaged for release. Sections marked *planned* are not built yet.
+<p align="center">
+  <a href="https://oppwire.xyz/docs/">Docs</a> ·
+  <a href="#install">Install</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+> 🚧 Early development: expect rough edges. It runs on macOS, Windows and Linux.
 
 Oppwire is a self-hosted desktop app that reads your social feeds and turns them into a categorised, prioritised stream of the events, opportunities and new ideas you would otherwise miss.
 
@@ -32,7 +39,7 @@ The app running with its built-in sample data.
 
 Useful information is buried in noisy feeds. It is spread across platforms, hidden in videos and images, and repeated in slightly different forms. Keeping up means doomscrolling, or checking several news sites and blogs by hand.
 
-Oppwire will do that reading for you, on your own machine, and show you what matters and why. It only informs: no application tracking, no automatic actions.
+Oppwire does that reading for you, on your own machine, and show you what matters and why. It only informs: no application tracking, no automatic actions.
 
 ## What works today
 
@@ -42,73 +49,35 @@ Oppwire will do that reading for you, on your own machine, and show you what mat
 - Its own classifier: a multilingual embedding model on your machine (about 120 MB, downloaded on first run) under keyword rules for promos, deadlines and urgency. It learns categories from your corrections, and once you have kept and dismissed five posts each it moves similar ones up or down a step
 - Reads the text in post images with Tesseract (install it yourself, `brew install tesseract` on macOS) or your AI provider, then classifies the post with it
 - Reads video posts: YouTube captions, otherwise speech transcribed on your machine with faster-whisper (videos up to 15 minutes; the model is downloaded on first use)
-- Pluggable classifier: off, built-in rules, Claude Code CLI, Anthropic API, OpenAI-compatible API or Ollama. API keys are kept in the OS keychain
+- Optional AI providers: Claude Code CLI, Anthropic, Gemini, OpenRouter, any OpenAI-compatible API or Ollama. Off by default; API keys are kept in the OS keychain
 - Tauri desktop app (React + Vite) with Today, Feed, Calendar, Sources, AI Settings and Preferences screens, a command palette and keyboard shortcuts
 
-## Features (planned)
+## Install
 
-- Collects posts from your own feeds (YouTube, Instagram, LinkedIn, X in v1)
-- Categorises items as events, opportunities or new concepts
-- Ranks them with a tunable priority score and a visible "why this ranks here" breakdown
-- Merges the same item seen on different platforms
-- Extracts text from relevant videos and images (transcripts and OCR)
-- Concept radar for new ideas that keep showing up
-- Search, labelling and preferences
-- Desktop notifications above a threshold you set
-- Works without an LLM; an optional LLM plugin is planned for nicer summaries
+1. Download the installer for macOS, Windows or Linux from the [latest release](https://github.com/chethanyadav456/Oppwire/releases/latest).
+2. Download `oppwire-extension.zip` from the same release and unzip it to a folder you will keep.
+3. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose that folder.
+4. In the app, open **Sources**, click **Pair new browser** and enter the code in the extension popup.
 
-## How it works (planned)
+Full guide: [Getting started](https://oppwire.xyz/docs/getting-started/).
 
-This is the target design. Today collection is done by the browser extension and classification by the pluggable layer above; image text, YouTube captions and speech transcription are built, as are local embeddings and the feedback-trained classifier; deduplication, entity extraction, extractive summaries and on-screen text from video frames are not.
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Sources
-        YT[YouTube]
-        IG[Instagram]
-        LI[LinkedIn]
-        X[X]
-    end
-
-    subgraph Media["Media pipeline (relevant media only)"]
-        CAP[YouTube captions first]
-        STT[faster-whisper]
-        OCR[Tesseract OCR]
-    end
-
-    subgraph Engine["Engine (no LLM required)"]
-        NORM[Normalise + dedupe]
-        ENT[Entity extraction<br/>rules + GLiNER]
-        EMB[Local embeddings]
-        CLS[Classifier on the embeddings]
-        PRI[Priority score]
-        SUM[Extractive summary]
-    end
-
-    DB[(SQLite<br/>sqlite-vec + FTS5)]
-    APP[Tauri app<br/>feed, categories, radar,<br/>search, notifications]
-
-    Sources --> Media --> NORM --> ENT --> EMB --> CLS --> PRI --> SUM --> DB --> APP
-    Sources --> NORM
+    EXT[Browser extension<br/>Instagram, LinkedIn, X, YouTube] --> API[Local backend<br/>127.0.0.1]
+    API --> MEDIA[Image text, captions,<br/>speech]
+    MEDIA --> CLS[Classify and<br/>prioritise]
+    CLS --> DB[(SQLite)]
+    DB --> APP[Desktop app]
 ```
-
-1. **Collect** posts from your feeds.
-2. **Media to text**, only for relevant media. YouTube captions are used first when available. Otherwise audio is transcribed with faster-whisper, and on-screen text from video frames and image posts is read with Tesseract, using ffmpeg and yt-dlp.
-3. **Engine**, with no LLM required:
-   - normalise and deduplicate
-   - extract entities with rules (URLs, dates, deadlines, hashtags, mentions) and GLiNER with custom labels
-   - compute local embeddings for relevance to your interests, clustering and the concept radar
-   - classify with a small model on top of the embeddings, trained on your corrections and feedback (built)
-   - score priority from relevance, urgency, trust, novelty and feedback, using a weighted formula you can tune
-   - write extractive summaries
-4. **Show** everything in the app: ranked feed, categories, concept radar, search, labelling, preferences, and desktop notifications above your threshold.
 
 ## Privacy
 
 - Local-first: everything runs on your own machine.
 - No Oppwire server, no account. The backend listens on `127.0.0.1` only and accepts requests only from the paired extension and the app.
 - Your logged-in sessions stay in your own browser.
-- The classifier is off by default. If you turn it on, you choose a local option (built-in rules, Ollama, Claude Code CLI) or your own API key. With a hosted provider, post text is sent to that provider. The core never depends on it.
+- AI providers are off by default. With a hosted provider (including Claude Code CLI), post text is sent to that provider. The core never depends on one.
 - Models (classifier and speech) are downloaded from Hugging Face the first time they are needed. Your posts and feedback are not sent with them.
 - A released build asks GitHub at start whether there is a newer version. It installs nothing until you click.
 
@@ -127,34 +96,15 @@ flowchart LR
 
 Not planned for v1: WhatsApp, application tracker, multi-user or sync, alerts outside the app.
 
-## Tech stack
-
-Built:
-
-- **Desktop app:** Tauri 2, React 18 + Vite + TypeScript
-- **Backend (Tauri sidecar):** Python 3.12, FastAPI, SQLAlchemy + Alembic, SQLite, listening on localhost only
-- **Collector:** Chrome extension, Manifest V3, plain JavaScript
-- **Classification:** multilingual-e5-small (ONNX) with logistic regression trained on your feedback, keyword rules, and optional LLM providers
-
-Planned:
-
-- **Storage:** sqlite-vec and FTS5
-- **Media:** faster-whisper, Tesseract, ffmpeg, yt-dlp
-- **NLP:** GLiNER
-
 ## Roadmap
 
-Build order:
+- [ ] Signed installers on every platform
+- [ ] Extension in the Chrome Web Store
+- [ ] Merging the same item seen on different platforms
+- [ ] Search and desktop notifications
+- [ ] Telegram, Discord, email newsletters, opportunity sites
 
-- [x] Core: Tauri shell, Python sidecar, SQLite schema, ingest API
-- [x] Collectors: browser extension for YouTube, Instagram, LinkedIn, X
-- [x] Pluggable LLM classification with a built-in fallback
-- [x] Connect the UI screens to real data
-- [x] Media pipeline: image text, YouTube captions, video speech
-- [x] Own classifier and feedback loop
-- [ ] Packaging polish: code signing, auto-update, installers for more platforms
-
-Later: Telegram, Discord, email newsletters, opportunity sites.
+Not planned: WhatsApp, application tracking, automatic actions.
 
 ## Development
 
@@ -174,7 +124,7 @@ cd extension && npm test
 cd app && npm run tauri:build
 ```
 
-Load the extension from `extension/` via `chrome://extensions` (Developer mode, Load unpacked), then generate a pairing code in the app and enter it in the popup that opens from the extension icon in the toolbar.
+When developing, load the extension straight from `extension/`.
 
 Both `npm run dev` and `tauri build` fail if `app/src-tauri/binaries/oppwire-backend-<target-triple>` is missing. `npm run sidecar` builds the real one; for dev only, an empty file with that name is enough (`touch app/src-tauri/binaries/oppwire-backend-aarch64-apple-darwin` on Apple Silicon). A local build is unsigned. On Windows, build the sidecar from Git Bash with `bash scripts/build-sidecar.sh`.
 
@@ -184,7 +134,7 @@ What the installed app needs besides itself: Tesseract for text in images (`brew
 
 1. Set the new version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml`, `app/package.json`, `backend/pyproject.toml` and `backend/oppwire/__init__.py`, then run `npm install` in `app/`, `cargo check` in `app/src-tauri/` and `uv lock` in `backend/` so the lockfiles follow.
 2. Push a tag `vX.Y.Z`. The Release workflow builds macOS (Apple Silicon and Intel), Windows and Linux (AppImage and `.deb`) and leaves a **draft** release.
-3. Try the installers, then publish the draft. Installed apps see only published releases.
+3. Try the installers and `oppwire-extension.zip`, then publish the draft. Installed apps see only published releases.
 
 A manual run of the workflow builds the same files without creating a release.
 
@@ -217,8 +167,8 @@ Collecting data from social platforms may conflict with their terms of service. 
 
 ## Contributing
 
-This is a private project. It is not open to outside contributions.
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Proprietary. All rights reserved. This repository is a private asset owned by its collaborators, Chethan Yadav (chethanyadav456) and Priya Yadav (prriyayadav). No licence is granted to use, copy, modify or distribute it. The licence may change if the project is opened up later.
+[Apache License 2.0](LICENSE). Copyright 2026 Chethan Yadav.

@@ -72,7 +72,8 @@ jobs:
           IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$IDENTITY" ]; then
-            echo "::notice::No Apple certificate: this macOS build is not signed"
+            echo "::notice::No Apple certificate: this macOS build is only ad-hoc signed"
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV" # without any signature Apple Silicon calls the download damaged
             exit 0
           fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
@@ -276,6 +277,18 @@ jobs:
           if [ -n "$UPDATER_PUBKEY" ] && [ "$HAS_UPDATER_KEY" = true ]; then
             node app/scripts/release.mjs latest "$VERSION" "$GITHUB_REPOSITORY" dist
           fi
+      - name: Pack the browser extension
+        working-directory: extension
+        run: zip -qr ../dist/oppwire-extension.zip manifest.json background content extractors icons lib popup
+      # The website links to these: releases/latest/download/<name> always serves the newest one.
+      - name: Copies without the version in the name
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for f in macos-arm64.dmg macos-x64.dmg windows-x64-setup.exe linux-x64.AppImage linux-x64.deb; do
+            cp "Oppwire-$VERSION-$f" "Oppwire-$f"
+          done
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
