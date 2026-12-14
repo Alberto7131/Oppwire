@@ -110,6 +110,7 @@ flowchart LR
 - Your logged-in sessions stay in your own browser.
 - The classifier is off by default. If you turn it on, you choose a local option (built-in rules, Ollama, Claude Code CLI) or your own API key. With a hosted provider, post text is sent to that provider. The core never depends on it.
 - Models (classifier and speech) are downloaded from Hugging Face the first time they are needed. Your posts and feedback are not sent with them.
+- A released build asks GitHub at start whether there is a newer version. It installs nothing until you click.
 
 ## Sources
 
@@ -175,7 +176,40 @@ cd app && npm run tauri:build
 
 Load the extension from `extension/` via `chrome://extensions` (Developer mode, Load unpacked), then generate a pairing code in the app and enter it in the popup that opens from the extension icon in the toolbar.
 
-Both `npm run dev` and `tauri build` fail if `app/src-tauri/binaries/oppwire-backend-<target-triple>` is missing. `npm run sidecar` builds the real one; for dev only, an empty file with that name is enough (`touch app/src-tauri/binaries/oppwire-backend-aarch64-apple-darwin` on Apple Silicon). The build is unsigned.
+Both `npm run dev` and `tauri build` fail if `app/src-tauri/binaries/oppwire-backend-<target-triple>` is missing. `npm run sidecar` builds the real one; for dev only, an empty file with that name is enough (`touch app/src-tauri/binaries/oppwire-backend-aarch64-apple-darwin` on Apple Silicon). A local build is unsigned. On Windows, build the sidecar from Git Bash with `bash scripts/build-sidecar.sh`.
+
+What the installed app needs besides itself: Tesseract for text in images (`brew install tesseract`, `apt install tesseract-ocr`, or the UB Mannheim installer on Windows), and on Linux a Secret Service keyring (GNOME Keyring or KWallet) to store API keys.
+
+## Releasing
+
+1. Set the new version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml`, `app/package.json`, `backend/pyproject.toml` and `backend/oppwire/__init__.py`, then run `npm install` in `app/`, `cargo check` in `app/src-tauri/` and `uv lock` in `backend/` so the lockfiles follow.
+2. Push a tag `vX.Y.Z`. The Release workflow builds macOS (Apple Silicon and Intel), Windows and Linux (AppImage and `.deb`) and leaves a **draft** release.
+3. Try the installers, then publish the draft. Installed apps see only published releases.
+
+A manual run of the workflow builds the same files without creating a release.
+
+Downloads and updates work only while the repository is public. A `.deb` install does not update itself.
+
+### Signing
+
+Each part is skipped, with a notice on the run, until its secrets exist (repository Settings, Secrets and variables, Actions). Never commit any of them.
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `APPLE_CERTIFICATE` | secret | Your "Developer ID Application" certificate exported as `.p12`, then `base64 -i certificate.p12` |
+| `APPLE_CERTIFICATE_PASSWORD` | secret | The password you set when exporting it |
+| `APPLE_SIGNING_IDENTITY` | secret | Its full name, from `security find-identity -v -p codesigning` |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | secrets | For notarization: your Apple ID, an app-specific password, and the team ID |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secrets | The update key: `npx tauri signer generate -w ~/.tauri/oppwire.key` in `app/` |
+| `UPDATER_PUBKEY` | variable | The contents of `~/.tauri/oppwire.key.pub` |
+| `SIGNPATH_API_TOKEN` | secret | Windows signing, from your SignPath project |
+| `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG` | variables | Also from SignPath |
+
+Keep a copy of the update key somewhere safe: if it is lost, installed apps can never be updated again.
+
+SignPath Foundation signs open-source projects for free once the repository is public. It asks for a published code signing policy and a credit line, and each release is approved by hand: approve both requests (programs, then installer) within an hour of each, or the Windows build fails.
+
+Signing a build on your own Mac fails if a `xattr` installed by Python comes first on your `PATH`; put `/usr/bin` ahead of it.
 
 ## Responsible use
 
