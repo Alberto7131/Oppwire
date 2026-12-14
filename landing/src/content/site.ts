@@ -173,7 +173,6 @@ export const app = {
   heading: 'Today',
   status: 'All sources synced',
   hidden: '142 low-priority posts hidden',
-  sample: 'Sample data',
 };
 
 export const sources = {

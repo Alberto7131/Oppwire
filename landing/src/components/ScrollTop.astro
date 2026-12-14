@@ -1,0 +1,16 @@
+---
+import { ArrowUp } from '@lucide/astro';
+---
+<button id="scroll-top" type="button" hidden aria-label="Scroll to top" class="fixed bottom-4 right-4 z-50 grid size-11 place-items-center rounded-full border border-line-strong bg-surface text-muted hover:text-ink [&[hidden]]:hidden">
+  <ArrowUp size={20} />
+</button>
+<script is:inline>
+  {
+    const up = document.getElementById('scroll-top');
+    const toggle = () => (up.hidden = scrollY < 400);
+    addEventListener('scroll', toggle, { passive: true });
+    toggle();
+    // The stylesheet decides whether this scroll is smooth.
+    up.addEventListener('click', () => scrollTo({ top: 0 }));
+  }
+</script>

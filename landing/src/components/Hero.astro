@@ -16,7 +16,11 @@ import DownloadButton from './DownloadButton.astro';
     <p class="mt-4 font-mono text-xs text-muted">{hero.note}</p>
     <p class="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-x-4 text-xs text-muted">
       <span>{downloads.others}</span>
-      {Object.values(downloads.files).map((f) => <a class="link" href={f.url}>{f.label}</a>)}
+      {Object.values(downloads.files).map((f) => (
+        <a class="link inline-flex items-center gap-1" href={f.url}>
+          <Brand name={f.os === 'macOS' ? 'apple' : f.os === 'Windows' ? 'windows' : 'linux'} size={12} />{f.label}
+        </a>
+      ))}
     </p>
     <AppWindow />
   </div>

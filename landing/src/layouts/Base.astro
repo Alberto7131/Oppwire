@@ -5,6 +5,7 @@ import '../styles/global.css';
 import geist400 from '../../../app/src/styles/fonts/Geist-400.woff2?url';
 import geist600 from '../../../app/src/styles/fonts/Geist-600.woff2?url';
 import Consent from '../components/Consent.astro';
+import ScrollTop from '../components/ScrollTop.astro';
 import { meta } from '../content/site';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -76,5 +77,12 @@ const og = new URL(`${base}og.png`, Astro.site).href;
   <body>
     <slot />
     <Consent />
+    <ScrollTop />
+    <script is:inline>
+      // External links open in a new tab.
+      for (const a of document.links) {
+        if (a.protocol.startsWith('http') && a.host !== location.host) { a.target = '_blank'; a.rel = 'noopener'; }
+      }
+    </script>
   </body>
 </html>
