@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 from datetime import UTC, datetime
 
@@ -27,6 +28,8 @@ class JsonFormatter(logging.Formatter):
 
 
 def setup_logging(level: int = logging.INFO) -> None:
+    if sys.stderr is None:  # a windowed Windows app passes none, and progress bars write to it directly
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     h = logging.StreamHandler(sys.stderr)  # stdout is reserved for the admin-token handshake
     h.setFormatter(JsonFormatter())
     root = logging.getLogger()

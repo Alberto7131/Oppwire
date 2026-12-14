@@ -133,7 +133,10 @@ jobs:
           NO_STRIP: 'true' # stripping would cut off the archive packed inside the backend
         run: |
           # An empty value is not the same as an unset one to the bundler.
-          if [ -z "$APPLE_ID" ]; then unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; fi
+          if [ -z "$APPLE_ID" ]; then
+            unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            if [ "$RUNNER_OS" = macOS ]; then echo "::notice::No Apple ID: this macOS build is not notarized"; fi
+          fi
           npx tauri build --bundles "$BUNDLES" $UPDATER_CONFIG
 
       # Windows with SignPath: sign the programs, pack them, then sign the installer.

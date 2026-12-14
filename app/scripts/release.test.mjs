@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,7 +14,8 @@ const dirWith = (names) => {
   return dir;
 };
 
-test('a tag that matches every declared version passes', () => assert.equal(checkVersions('v0.1.0', root), '0.1.0'));
+const current = JSON.parse(readFileSync(join(root, 'app/package.json'), 'utf8')).version;
+test('a tag that matches every declared version passes', () => assert.equal(checkVersions(`v${current}`, root), current));
 test('a tag that does not match names the files', () => assert.throws(() => checkVersions('v9.9.9', root), /tauri\.conf\.json/));
 
 test('latest.json covers the four platforms with signatures and release urls', () => {

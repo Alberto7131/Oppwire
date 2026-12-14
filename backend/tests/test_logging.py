@@ -1,7 +1,8 @@
 import logging
+import sys
 
 from conftest import make_post, pair_body
-from oppwire.logging_setup import JsonFormatter
+from oppwire.logging_setup import JsonFormatter, setup_logging
 
 
 def test_no_post_text_or_tokens_in_logs(client, admin, caplog, dev, device_token):
@@ -15,3 +16,13 @@ def test_no_post_text_or_tokens_in_logs(client, admin, caplog, dev, device_token
     assert "oppwire.http" in blob
     for secret in (secret_text, device_token, "test-admin-token"):
         assert secret not in blob
+
+
+def test_a_missing_error_stream_is_replaced(monkeypatch):
+    # A windowed Windows app hands the backend no stderr; progress bars write to it directly.
+    root = logging.getLogger()
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(root, "level", root.level)
+    monkeypatch.setattr(sys, "stderr", None)
+    setup_logging()
+    sys.stderr.write("downloading 10%")

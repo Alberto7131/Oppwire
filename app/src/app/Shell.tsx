@@ -5,6 +5,7 @@ import { detailPost } from '../data/view';
 import { relAgo } from '../lib/time';
 import { getSetting, setSetting } from '../lib/settings';
 import { useMedia } from '../lib/useMedia';
+import { showUpdate } from '../lib/update';
 import { useTheme } from '../lib/theme';
 import logoDark from '../assets/oppwire-horizontal-on-dark.svg';
 import logoLight from '../assets/oppwire-horizontal.svg';
@@ -109,7 +110,7 @@ export function Shell() {
         </nav>
         <main className="main">
           <div className="column">
-            {update.version && (update.busy || !banner) ? (
+            {showUpdate(update.version, update.busy, store.connection === 'offline') ? (
               <div className="column__banner">
                 <Banner tone={update.error ? 'error' : 'info'} title={`Oppwire ${update.version} is available.`}
                   action={<><Button size="sm" disabled={update.busy} onClick={update.install}>{update.busy ? 'Updating…' : 'Update and restart'}</Button><Button variant="ghost" size="sm" disabled={update.busy} onClick={update.later}>Later</Button></>}>{update.error}</Banner>
