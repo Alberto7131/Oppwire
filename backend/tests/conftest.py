@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+
 import keyring
 import pytest
 from fastapi.testclient import TestClient
@@ -91,6 +93,8 @@ def make_post(i: int = 1, **kw):
 
 @pytest.fixture
 def fake_claude(tmp_path, monkeypatch):
+    if sys.platform == "win32":
+        pytest.skip("the fake claude is a shebang script")
     from fake_claude import FakeClaude
     fc = FakeClaude(tmp_path)
     monkeypatch.setenv("PATH", f"{fc.bin}:{__import__('os').environ['PATH']}")
