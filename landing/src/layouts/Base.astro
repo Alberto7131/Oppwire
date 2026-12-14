@@ -4,6 +4,7 @@ import '../../../app/src/styles/bundle.css';
 import '../styles/global.css';
 import geist400 from '../../../app/src/styles/fonts/Geist-400.woff2?url';
 import geist600 from '../../../app/src/styles/fonts/Geist-600.woff2?url';
+import Consent from '../components/Consent.astro';
 import { meta } from '../content/site';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
@@ -40,8 +41,40 @@ const og = new URL(`${base}og.png`, Astro.site).href;
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.theme === 'light' ? 'light' : 'dark'; } catch {}
     </script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      // Cookies stay off until the visitor accepts.
+      function setConsent(mode, value) {
+        gtag('consent', mode, { ad_storage: value, analytics_storage: value, ad_user_data: value, ad_personalization: value });
+        window.clarity?.('consentv2', { ad_Storage: value, analytics_Storage: value });
+      }
+      setConsent('default', 'denied');
+      gtag('js', new Date());
+      // GTM's page view triggers wait for this event.
+      dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    </script>
+    <script is:inline async src="https://www.googletagmanager.com/gtm.js?id=GTM-MMKRHQLJ"></script>
+    <script is:inline type="text/javascript">
+      (function(c,l,a,r,i,t,y){
+          c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+          t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+          y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+      })(window, document, "clarity", "script", "zsq2qgxxqh");
+      try { if (localStorage.consent === 'granted') setConsent('update', 'granted'); else window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' }); } catch {}
+    </script>
+    <script is:inline>
+      // Count installer clicks in GTM and Clarity.
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest('a[href*="/releases/latest/download/"]');
+        if (!a) return;
+        dataLayer.push({ event: 'download_click', file: a.href.split('/').pop() });
+        window.clarity('event', 'download_click');
+      });
+    </script>
   </head>
   <body>
     <slot />
+    <Consent />
   </body>
 </html>
