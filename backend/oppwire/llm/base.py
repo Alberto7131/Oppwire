@@ -70,6 +70,20 @@ class ProviderStatus(BaseModel):
     hint: str | None = None
 
 
+def model_names(payload: object, collection: str, field: str) -> set[str]:
+    """Distinguish a valid empty model list from an unusable provider response."""
+    entries = payload.get(collection) if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("Invalid model list")
+    names = set()
+    for entry in entries:
+        name = entry.get(field) if isinstance(entry, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Invalid model name")
+        names.add(name)
+    return names
+
+
 class BatchResponse(BaseModel):
     results: list[ClassificationOut]
 

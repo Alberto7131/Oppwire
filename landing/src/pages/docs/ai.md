@@ -30,6 +30,12 @@ OpenRouter starts on `openrouter/auto`, which picks a model for you and bills at
 
 API keys are stored in your operating system's keychain.
 
+If the provider test reports an invalid model list, the server responded but
+Oppwire could not read its list of models. Check that the base URL points to
+the API. OpenAI-compatible servers should return a `data` array with an `id`
+for each model at `/models`. Ollama should return a `models` array with a
+`name` for each model at `/api/tags`. Oppwire skips the test batch in this case.
+
 ## Controlling use
 
 Only posts at or above the **priority threshold** are sent. You can also set the batch size and a limit on requests per hour.

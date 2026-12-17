@@ -5,7 +5,7 @@ import base64
 import httpx
 
 from ..schemas import ClassificationOut
-from .base import (IMAGE_PROMPT, PostView, ProviderError, ProviderStatus, UserPrefs, ask_with_repair, response_schema, system_prompt, user_payload)
+from .base import (IMAGE_PROMPT, PostView, ProviderError, ProviderStatus, UserPrefs, ask_with_repair, model_names, response_schema, system_prompt, user_payload)
 
 DEFAULT_BASE = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "llama3.2:3b"
@@ -55,11 +55,14 @@ class OllamaProvider:
             async with httpx.AsyncClient(timeout=10) as client:
                 r = await client.get(f"{self.base}/api/tags")
             r.raise_for_status()
-            names = {m.get("name") for m in r.json().get("models", [])}
-        except (httpx.HTTPError, ValueError):
+        except httpx.HTTPError:
             return s.model_copy(update={"installed": False, "message": f"Ollama is not reachable at {self.base}.",
                                         "hint": "Install Ollama from ollama.com and start it."})
         s.installed = True
+        try:
+            names = model_names(r.json(), "models", "name")
+        except ValueError:
+            return s.model_copy(update={"message": "Ollama returned an invalid model list."})
         if self.model not in names and f"{self.model}:latest" not in names:
             return s.model_copy(update={"model_available": False, "message": f"Model '{self.model}' is not pulled yet.",
                                         "hint": f"ollama pull {self.model}"})

@@ -248,6 +248,45 @@ async def test_openai_health():
 L = "http://127.0.0.1:11434"
 
 
+@pytest.mark.parametrize("entries", [None, {}, "bad", [None], [42], [{}], [{"id": [], "name": []}]])
+@respx.mock
+async def test_health_rejects_malformed_model_lists(entries):
+    respx.get(f"{O}/models").respond(200, json={"data": entries})
+    respx.get(f"{L}/api/tags").respond(200, json={"models": entries})
+    for provider in (make_o(), OllamaProvider()):
+        status = await provider.health()
+        assert not status.ok and status.installed and status.model_available is None
+        assert "invalid model list" in status.message
+
+
+@pytest.mark.parametrize("body", ["null", "[]", "{}", "not JSON"])
+@respx.mock
+async def test_health_rejects_invalid_model_responses(body):
+    respx.get(f"{O}/models").respond(200, text=body)
+    respx.get(f"{L}/api/tags").respond(200, text=body)
+    assert not (await make_o().health()).ok
+    assert not (await OllamaProvider().health()).ok
+
+
+@respx.mock
+async def test_valid_empty_model_lists_keep_provider_specific_behavior():
+    respx.get(f"{O}/models").respond(200, json={"data": []})
+    respx.get(f"{L}/api/tags").respond(200, json={"models": []})
+    assert (await make_o().health()).ok
+    status = await OllamaProvider().health()
+    assert status.model_available is False and status.hint.startswith("ollama pull ")
+
+
+@respx.mock
+def test_invalid_ollama_list_skips_admin_test_batch(client, admin):
+    client.put("/admin/settings/llm", json={"provider": "ollama"}, headers=admin)
+    respx.get(f"{L}/api/tags").respond(200, json={"models": None})
+    response = client.post("/admin/llm/test", headers=admin)
+    assert response.status_code == 200
+    assert not response.json()["health"]["ok"]
+    assert response.json()["test"] == {"ran": False}
+
+
 @respx.mock
 async def test_ollama_passes_schema_as_format():
     route = respx.post(f"{L}/api/chat").mock(return_value=httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(good(["p0"]))}}))

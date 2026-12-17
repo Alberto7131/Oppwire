@@ -7,7 +7,7 @@ import httpx
 
 from ..schemas import ClassificationOut
 from .base import (IMAGE_PROMPT, NotAuthenticated, NotConfigured, PostView, ProviderError, ProviderStatus, RateLimited, UserPrefs, ask_with_repair,
-                   response_schema, system_prompt, user_payload)
+                   model_names, response_schema, system_prompt, user_payload)
 
 
 def _retry_after(r: httpx.Response) -> float | None:
@@ -98,9 +98,9 @@ class OpenAICompatibleProvider:
         if r.status_code >= 400:  # some servers have no /models: reachable is the best we can say
             return s.model_copy(update={"ok": True, "message": f"Endpoint reachable (no model list, HTTP {r.status_code})."})
         try:
-            ids = {str(m.get("id")).removeprefix("models/") for m in r.json().get("data", [])}
-        except (ValueError, AttributeError):
-            ids = set()
+            ids = {name.removeprefix("models/") for name in model_names(r.json(), "data", "id")}
+        except ValueError:
+            return s.model_copy(update={"message": "The endpoint returned an invalid model list."})
         if ids and self.model not in ids:
             return s.model_copy(update={"authenticated": True, "model_available": False, "message": f"Model '{self.model}' not listed by the endpoint."})
         return s.model_copy(update={"ok": True, "authenticated": True, "model_available": True, "message": f"Endpoint ready (model {self.model})."})
