@@ -1,0 +1,9 @@
+version: 1
+reviews:
+  incremental_commits: false # no re-review on every push
+  ignore:
+    # Match every PR so nothing reviews automatically; comment "@cubic-dev-ai review" to run one
+    head_branches:
+      - '**'
+    pr_titles:
+      - '*'

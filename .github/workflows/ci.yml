@@ -1,9 +1,8 @@
 name: Test
 
 on:
+  # PRs only: a push to main after a squash merge reran the same 4-OS matrix for no new signal
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
