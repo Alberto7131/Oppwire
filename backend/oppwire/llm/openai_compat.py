@@ -99,7 +99,8 @@ class OpenAICompatibleProvider:
             return s.model_copy(update={"ok": True, "message": f"Endpoint reachable (no model list, HTTP {r.status_code})."})
         try:
             data = r.json().get("data")
-            ids = {str(m.get("id")).removeprefix("models/") for m in (data if isinstance(data, list) else []) if isinstance(m, dict)}
+            models = data if isinstance(data, list) else []
+            ids = {m["id"].removeprefix("models/") for m in models if isinstance(m, dict) and isinstance(m.get("id"), str)}
         except (ValueError, TypeError, AttributeError):
             ids = set()
         if ids and self.model not in ids:

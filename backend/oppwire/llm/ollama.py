@@ -56,7 +56,8 @@ class OllamaProvider:
                 r = await client.get(f"{self.base}/api/tags")
             r.raise_for_status()
             models_payload = r.json().get("models")
-            names = {m.get("name") for m in (models_payload if isinstance(models_payload, list) else []) if isinstance(m, dict)}
+            models = models_payload if isinstance(models_payload, list) else []
+            names = {m.get("name") for m in models if isinstance(m, dict) and isinstance(m.get("name"), str)}
         except (httpx.HTTPError, ValueError, TypeError, AttributeError):
             return s.model_copy(update={"installed": False, "message": f"Ollama is not reachable at {self.base}.",
                                         "hint": "Install Ollama from ollama.com and start it."})
