@@ -97,6 +97,11 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
       await setStatus({ backend, failures, lastError: error, backoffUntil: now() + backoffDelay(failures) });
       return { sent, dropped, reason: error };
     };
+    // Only flag the pairing that made the request: a re-pair that finished meanwhile must not be marked rejected.
+    const rejected = async (lastError) => {
+      if (await getToken() === token) await setStatus({ backend: 'ok', authFailed: true, lastError });
+      return { sent, reason: 'auth' };
+    };
     const post = (posts) => fetchImpl(`${base}/ingest`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
@@ -110,28 +115,18 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
         const rows = await peek(BATCH);
         if (rows.length === 0) {
           const r = await fetchImpl(`${base}/ping`, { method: 'POST', headers }); // idle: heartbeat, so the app shows us online
-          if (r.status === 401) { await setStatus({ backend: 'ok', authFailed: true, lastError: 'pairing removed: re-pair' }); return { sent, reason: 'auth' }; }
+          if (r.status === 401) return await rejected('pairing removed: re-pair');
           if (!r.ok) return await fail(`ping ${r.status}`, 'error');
           break;
         }
         const res = await post(rows.map((r) => r.post));
         trace('7 backend /ingest', { posts: rows.length, status: res.status });
-        if (res.status === 401) {
-          await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
-          return { sent, reason: 'auth' };
-        }
+        if (res.status === 401) return await rejected('token rejected: re-pair');
         if (res.status === 422 && rows.length > 1) {
           // One bad post would otherwise block the queue forever: isolate it.
           for (const row of rows) {
             const one = await post([row.post]);
-            if (one.status === 401) {
-              await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
-              return { sent, reason: 'auth' };
-            }
-            if (one.status === 401) {
-              await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
-              return { sent, reason: 'auth' };
-            }
+            if (one.status === 401) return await rejected('token rejected: re-pair');
             if (one.status === 422) dropped++;
             else if (!one.ok) return await fail(`ingest ${one.status}`, 'error');
             else sent++;

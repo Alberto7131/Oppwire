@@ -181,6 +181,20 @@ describe('flush', () => {
     assert.equal((await getStatus()).authFailed, true);
   });
 
+  test('a 401 for a token that was replaced meanwhile does not mark the new pairing rejected', async () => {
+    await paired();
+    await enqueue([mkPost(1), mkPost(2)]);
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      if (calls === 1) return jsonRes(422);
+      await setToken('new-token'); // the user re-paired while the old request was in flight
+      return jsonRes(401);
+    };
+    const res = await flush({ fetchImpl });
+    assert.equal(res.reason, 'auth');
+    assert.notEqual((await getStatus()).authFailed, true);
+  });
 });
 
 test('backoffDelay formula', () => {
