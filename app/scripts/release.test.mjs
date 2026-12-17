@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkVersions, latestJson } from './release.mjs';
+import { bumpVersions, checkVersions, latestJson } from './release.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const assets = ['macos-arm64.app.tar.gz', 'macos-x64.app.tar.gz', 'windows-x64-setup.exe', 'linux-x64.AppImage'];
@@ -30,4 +30,15 @@ test('latest.json covers the four platforms with signatures and release urls', (
 
 test('a missing platform is an error, not a partial file', () => {
   assert.throws(() => latestJson('1.2.3', 'o/r', dirWith(assets.slice(1)), new Date()), /darwin-aarch64/);
+});
+
+test('bump sets every declared version so the check passes', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'bump-'));
+  for (const f of ['app/src-tauri/tauri.conf.json', 'app/src-tauri/Cargo.toml', 'app/package.json', 'backend/pyproject.toml', 'backend/oppwire/__init__.py', 'extension/package.json', 'extension/manifest.json']) {
+    mkdirSync(join(copy, f, '..'), { recursive: true });
+    cpSync(join(root, f), join(copy, f));
+  }
+  bumpVersions('9.8.7', copy);
+  assert.equal(checkVersions('v9.8.7', copy), '9.8.7');
+  assert.throws(() => bumpVersions('v1', copy), /Not a version/);
 });

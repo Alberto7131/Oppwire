@@ -144,7 +144,7 @@ What the installed app needs besides itself: Tesseract for text in images (`brew
 
 ## Releasing
 
-1. Set the new version in `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml`, `app/package.json`, `backend/pyproject.toml` and `backend/oppwire/__init__.py`, then run `npm install` in `app/`, `cargo check` in `app/src-tauri/` and `uv lock` in `backend/` so the lockfiles follow.
+1. Run `node app/scripts/release.mjs bump X.Y.Z`. It sets the version in the app, backend and extension files. Then run `npm install` in `app/`, `cargo check` in `app/src-tauri/` and `uv lock` in `backend/` so the lockfiles follow, add a section to `CHANGELOG.md`, and merge it to `main`.
 2. Push a tag `vX.Y.Z`. The Release workflow builds macOS (Apple Silicon and Intel), Windows and Linux (AppImage and `.deb`) and leaves a **draft** release.
 3. Try the installers and `oppwire-extension.zip`, then publish the draft. Installed apps see only published releases.
 
