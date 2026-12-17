@@ -124,16 +124,39 @@ def list_posts(
     if cursor:
         ts, pid = _dec(cursor)
         stmt = stmt.where(or_(Post.ingested_at < ts, and_(Post.ingested_at == ts, Post.id < pid)))
-    rows = db.execute(stmt).all()
-    if min_priority:
-        filtered_rows = []
-        for p, c, fixed in rows:
+    rows = []
+    current_stmt = stmt
+    while True:
+        batch = db.execute(current_stmt).all()
+        if not batch:
+            break
+        for p, c, fixed in batch:
             cls_dict = _cls_dict(c)
             eff = effective(cls_dict, fixed, p.taste)
             prio = eff['priority'] if eff and 'priority' in eff else (c.priority if c else 0)
-            if prio >= min_priority:
-                filtered_rows.append((p, c, fixed))
-        rows = filtered_rows
+            if not min_priority or prio >= min_priority:
+                rows.append((p, c, fixed))
+            if len(rows) > limit:
+                break
+        if len(rows) > limit or len(batch) <= limit:
+            break
+        last_p = batch[-1][0]
+        ts, pid = last_p.ingested_at, last_p.id
+        current_stmt = (
+            select(Post, Classification, Feedback.category)
+            .outerjoin(Classification, and_(Classification.post_id == Post.id, Classification.is_current.is_(True)))
+            .outerjoin(Feedback, Feedback.post_id == Post.id)
+            .order_by(Post.ingested_at.desc(), Post.id.desc())
+            .limit(limit + 1)
+        )
+        if source:
+            current_stmt = current_stmt.where(Post.source == source)
+        if category:
+            current_stmt = current_stmt.where(func.coalesce(Feedback.category, Classification.category) == category)
+        if q:
+            pat = _like(q)
+            current_stmt = current_stmt.where(or_(Post.text.like(pat, escape="\\"), Post.author.like(pat, escape="\\")))
+        current_stmt = current_stmt.where(or_(Post.ingested_at < ts, and_(Post.ingested_at == ts, Post.id < pid)))
     page, more = rows[:limit], len(rows) > limit
     items = [PostOut.model_validate(p, from_attributes=True).model_copy(update={"classification": effective(_cls_dict(c), fixed, p.taste)})
              for p, c, fixed in page]
