@@ -287,7 +287,8 @@ export const selfHost = {
 export const contributors = {
   title: 'Built by contributors.',
   body: 'Thank you to everyone who has sent code or reports.',
-  people: ['chethanyadav456', 'jwalith4418-Mj', 'Surgoz'],
+  // shortcut: used only if the GitHub API is unreachable at build time
+  fallback: ['chethanyadav456', 'jwalith4418-Mj', 'Surgoz'],
 };
 
 export const faq = {
