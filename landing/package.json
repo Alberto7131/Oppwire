@@ -20,5 +20,8 @@
     "linkedin-icon": "npm:simple-icons@^13.21.0",
     "simple-icons": "^16.40.0",
     "tailwindcss": "^4.3.5"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }

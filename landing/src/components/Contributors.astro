@@ -1,0 +1,19 @@
+---
+import { contributors as c, links } from '../content/site';
+---
+<section class="wrap py-24">
+  <div class="reveal text-center">
+    <h2 class="h2">{c.title}</h2>
+    <p class="lead mx-auto mt-4 max-w-2xl">{c.body}</p>
+    <ul class="mt-10 flex flex-wrap justify-center gap-8">
+      {c.people.map((login) => (
+        <li>
+          <a class="flex w-28 flex-col items-center gap-2 text-sm font-medium" href={`https://github.com/${login}`}>
+            <img class="size-16 rounded-full border border-line" src={`https://github.com/${login}.png?size=128`} alt="" width="64" height="64" loading="lazy" />
+            <span class="break-all">{login}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

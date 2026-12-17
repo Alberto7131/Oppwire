@@ -43,10 +43,6 @@ You can change your choice at any time with the cookie icon at the bottom left o
 
 The website keeps your cookie choice and your light or dark theme in your browser's local storage.
 
-## Waitlist
-
-The waitlist is not open. Nothing you type in the form is sent. We will update this policy before it opens.
-
 ## Sharing and retention
 
 We do not sell your data. Google and Microsoft process website data under their own terms, and may do so outside your country. They decide how long it is kept, within the settings of those services.

@@ -34,9 +34,6 @@ export const docs = {
   ],
 };
 
-// TODO: set this to your form endpoint (Formspree, Buttondown, a Worker). While empty, nothing is sent.
-export const WAITLIST_ACTION = '';
-
 export const links = {
   repo: REPO,
   download: `${REPO}/releases/latest`,
@@ -287,13 +284,10 @@ export const selfHost = {
   badgeAlt: 'GitHub star count',
 };
 
-export const waitlist = {
-  title: 'Hosted sync, coming soon.',
-  body: 'Keep your alerts in step across devices. It is planned as a paid tier. The app stays free to self-host.',
-  label: 'Email address',
-  placeholder: 'you@example.com',
-  button: 'Join the waitlist',
-  offline: 'The waitlist is not open yet. Nothing was sent.',
+export const contributors = {
+  title: 'Built by contributors.',
+  body: 'Thank you to everyone who has sent code or reports.',
+  people: ['chethanyadav456', 'jwalith4418-Mj', 'Surgoz'],
 };
 
 export const faq = {
@@ -309,7 +303,7 @@ export const faq = {
     },
     {
       q: 'What does it cost?',
-      a: 'The app is free and open source. An AI provider key, if you add one, is billed by that provider. Hosted sync is planned as a paid tier later.',
+      a: 'The app is free and open source. An AI provider key, if you add one, is billed by that provider.',
     },
     {
       q: 'Which platforms does it read?',
