@@ -2,6 +2,13 @@
 
 Notable changes to Oppwire. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 - 2026-12-18
+
+- Boost rules keep quoted phrases together
+- Health checks for OpenAI-compatible and Ollama providers handle malformed model lists
+- `/admin/posts` `min_priority` uses the corrected priority
+- Release tooling: one command sets every version
+
 ## 0.1.0 - 2026-12-14
 
 First release.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Oppwire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sends posts you scroll past to your local Oppwire desktop app.",
   "minimum_chrome_version": "123",
   "permissions": [
