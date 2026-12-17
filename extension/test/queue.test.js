@@ -165,6 +165,22 @@ describe('flush', () => {
     await flush({ fetchImpl: fakeFetch(jsonRes(200)) });
     assert.equal((await getStatus()).authFailed, false);
   });
+
+  test('422 batch followed by 401 during single-item isolation marks auth failed', async () => {
+    await paired();
+    await enqueue([mkPost(1), mkPost(2)]);
+    let calls = 0;
+    const fetchImpl = async (url, opts) => {
+      if (url.endsWith('/ping')) return jsonRes(200);
+      calls++;
+      if (calls === 1) return jsonRes(422); // batch fails with 422
+      return jsonRes(401); // single item retry returns 401
+    };
+    const res = await flush({ fetchImpl });
+    assert.equal(res.reason, 'auth');
+    assert.equal((await getStatus()).authFailed, true);
+  });
+
 });
 
 test('backoffDelay formula', () => {

@@ -124,6 +124,14 @@ export async function flush({ fetchImpl = globalThis.fetch.bind(globalThis), now
           // One bad post would otherwise block the queue forever: isolate it.
           for (const row of rows) {
             const one = await post([row.post]);
+            if (one.status === 401) {
+              await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
+              return { sent, reason: 'auth' };
+            }
+            if (one.status === 401) {
+              await setStatus({ backend: 'ok', authFailed: true, lastError: 'token rejected: re-pair' });
+              return { sent, reason: 'auth' };
+            }
             if (one.status === 422) dropped++;
             else if (!one.ok) return await fail(`ingest ${one.status}`, 'error');
             else sent++;
