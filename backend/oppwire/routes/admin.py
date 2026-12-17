@@ -117,8 +117,7 @@ def list_posts(
         stmt = stmt.where(Post.source == source)
     if category:
         stmt = stmt.where(func.coalesce(Feedback.category, Classification.category) == category)
-    if min_priority:  # shortcut: filters the stored value, not the corrected or shifted one; the app does not use it
-        stmt = stmt.where(Classification.priority >= min_priority)
+    # min_priority filtering handled post-query
     if q:
         pat = _like(q)
         stmt = stmt.where(or_(Post.text.like(pat, escape="\\"), Post.author.like(pat, escape="\\")))
@@ -126,6 +125,15 @@ def list_posts(
         ts, pid = _dec(cursor)
         stmt = stmt.where(or_(Post.ingested_at < ts, and_(Post.ingested_at == ts, Post.id < pid)))
     rows = db.execute(stmt).all()
+    if min_priority:
+        filtered_rows = []
+        for p, c, fixed in rows:
+            cls_dict = _cls_dict(c)
+            eff = effective(cls_dict, fixed, p.taste)
+            prio = eff['priority'] if eff and 'priority' in eff else (c.priority if c else 0)
+            if prio >= min_priority:
+                filtered_rows.append((p, c, fixed))
+        rows = filtered_rows
     page, more = rows[:limit], len(rows) > limit
     items = [PostOut.model_validate(p, from_attributes=True).model_copy(update={"classification": effective(_cls_dict(c), fixed, p.taste)})
              for p, c, fixed in page]
