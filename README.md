@@ -8,8 +8,16 @@
 <p align="center"><strong>Your feeds, filtered into opportunities.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/chethanyadav456/Oppwire/releases/latest"><img src="https://img.shields.io/github/v/release/chethanyadav456/Oppwire" alt="Latest release"></a>
+  <a href="https://github.com/chethanyadav456/Oppwire/actions/workflows/ci.yml"><img src="https://github.com/chethanyadav456/Oppwire/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/chethanyadav456/Oppwire" alt="Apache 2.0 license"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue" alt="macOS, Windows and Linux">
+</p>
+
+<p align="center">
   <a href="https://oppwire.xyz/docs/">Docs</a> ·
   <a href="#install">Install</a> ·
+  <a href="https://chromewebstore.google.com/detail/oppwire/foanlkecblbgdabeegkhljbbfmlbninf">Chrome extension</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
@@ -39,7 +47,7 @@ The app running with its built-in sample data.
 
 Useful information is buried in noisy feeds. It is spread across platforms, hidden in videos and images, and repeated in slightly different forms. Keeping up means doomscrolling, or checking several news sites and blogs by hand.
 
-Oppwire does that reading for you, on your own machine, and show you what matters and why. It only informs: no application tracking, no automatic actions.
+Oppwire does that reading for you, on your own machine, and shows you what matters and why. It only informs: no application tracking, no automatic actions.
 
 ## What works today
 
@@ -55,9 +63,13 @@ Oppwire does that reading for you, on your own machine, and show you what matter
 ## Install
 
 1. Download the installer for macOS, Windows or Linux from the [latest release](https://github.com/chethanyadav456/Oppwire/releases/latest).
-2. Download `oppwire-extension.zip` from the same release and unzip it to a folder you will keep.
-3. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose that folder.
-4. In the app, open **Sources**, click **Pair new browser** and enter the code in the extension popup.
+2. Add the [Oppwire extension](https://chromewebstore.google.com/detail/oppwire/foanlkecblbgdabeegkhljbbfmlbninf) from the Chrome Web Store.
+3. In the app, open **Sources**, click **Pair new browser** and enter the code in the extension popup.
+
+The installers are not signed yet, so your system warns you on first launch:
+
+- **macOS:** open the app once, then go to **System Settings > Privacy & Security** and click **Open Anyway**.
+- **Windows:** in the SmartScreen box, click **More info**, then **Run anyway**.
 
 Full guide: [Getting started](https://oppwire.xyz/docs/getting-started/).
 
@@ -99,7 +111,7 @@ Not planned for v1: WhatsApp, application tracker, multi-user or sync, alerts ou
 ## Roadmap
 
 - [ ] Signed installers on every platform
-- [ ] Extension in the Chrome Web Store
+- [x] Extension in the Chrome Web Store
 - [ ] Merging the same item seen on different platforms
 - [ ] Search and desktop notifications
 - [ ] Telegram, Discord, email newsletters, opportunity sites

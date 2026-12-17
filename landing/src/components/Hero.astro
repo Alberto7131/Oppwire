@@ -14,6 +14,7 @@ import DownloadButton from './DownloadButton.astro';
       <a class="btn btn-secondary" href={links.repo}><Brand name="github" size={18} />{hero.secondary}</a>
     </div>
     <p class="mt-4 font-mono text-xs text-muted">{hero.note}</p>
+    <p class="mt-2 text-xs"><a class="link" href={links.extension}>{downloads.extension}</a></p>
     <p class="mx-auto mt-2 flex max-w-2xl flex-wrap justify-center gap-x-4 text-xs text-muted">
       <span>{downloads.others}</span>
       {Object.values(downloads.files).map((f) => (

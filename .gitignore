@@ -11,3 +11,9 @@ dist/
 .ruff_cache/
 app/src-tauri/gen/
 app/src-tauri/tauri.updater.conf.json
+
+# local only: design handoff and planning notes
+oppwire-ds/
+Oppwire-design-system.zip
+docs/superpowers/
+.superpowers/

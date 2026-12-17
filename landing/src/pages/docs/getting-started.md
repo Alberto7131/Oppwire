@@ -38,12 +38,9 @@ On Linux you also need a Secret Service keyring (GNOME Keyring or KWallet) to st
 
 The extension needs a Chromium browser, version 123 or newer.
 
-1. Download [oppwire-extension.zip](https://github.com/chethanyadav456/oppwire/releases/latest/download/oppwire-extension.zip).
-2. Unzip it into a folder you will keep. The browser loads it from there every time.
-3. Open `chrome://extensions` and turn on **Developer mode**.
-4. Click **Load unpacked** and choose the unzipped folder.
+[Add Oppwire from the Chrome Web Store](https://chromewebstore.google.com/detail/oppwire/foanlkecblbgdabeegkhljbbfmlbninf). It updates itself.
 
-If you build from source, choose the repository's `extension/` folder instead. To update, replace the folder's files and click the reload button on the extension.
+If you build from source, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the repository's `extension/` folder.
 
 ## Pair the two
 

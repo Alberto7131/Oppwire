@@ -16,6 +16,14 @@ Oppwire is a project from India, run by Chethan Yadav. In this policy, "we" mean
 
 The Oppwire app and browser extension run on your computer. There is no Oppwire server and no account, and we do not receive your posts, feedback or settings. The app has no analytics. It does use the network to download models, fetch video captions and audio, check for updates and, only if you turn one on, call a hosted AI provider. [Privacy and data](../docs/privacy/) has the details.
 
+## The browser extension
+
+The extension reads posts on Instagram, LinkedIn, X and YouTube, both as you scroll and, if you turn on Auto-Scroll, in a window it opens and scrolls for you. It reads post content such as the text, author, link and images or video links.
+
+It keeps posts waiting to be sent, your settings and a pairing token in your browser, and sends posts only to the Oppwire app on your computer (`127.0.0.1`). It sends nothing to us, has no analytics, and its data is not sold, used for advertising or used to judge creditworthiness. We do not transfer it to anyone, and no person on our side can read it.
+
+The use of information received from the extension follows the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), including its Limited Use requirements.
+
 ## This website
 
 We use these services to count visitors, see how the pages are used and count clicks on download links:

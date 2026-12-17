@@ -40,6 +40,7 @@ export const WAITLIST_ACTION = '';
 export const links = {
   repo: REPO,
   download: `${REPO}/releases/latest`,
+  extension: 'https://chromewebstore.google.com/detail/oppwire/foanlkecblbgdabeegkhljbbfmlbninf',
   licence: `${REPO}/blob/main/LICENSE`,
   issues: `${REPO}/issues`,
   starsBadge: `https://img.shields.io/github/stars/${OWNER}/oppwire?style=flat-square&label=GitHub%20stars`,
@@ -58,6 +59,7 @@ export const downloads = {
   button: 'Download',
   buttonFor: 'Download for',
   others: 'All downloads:',
+  extension: 'Add the Chrome extension',
 };
 
 export const meta = {

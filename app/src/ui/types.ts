@@ -1,4 +1,4 @@
-// Prop types for every Oppwire component. Copied from oppwire-ds/components/index.d.ts.
+// Prop types for every Oppwire component.
 import type * as React from 'react';
 import type { ReactNode, ButtonHTMLAttributes, InputHTMLAttributes } from 'react';
 
