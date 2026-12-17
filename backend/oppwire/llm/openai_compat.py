@@ -98,8 +98,9 @@ class OpenAICompatibleProvider:
         if r.status_code >= 400:  # some servers have no /models: reachable is the best we can say
             return s.model_copy(update={"ok": True, "message": f"Endpoint reachable (no model list, HTTP {r.status_code})."})
         try:
-            ids = {str(m.get("id")).removeprefix("models/") for m in r.json().get("data", [])}
-        except (ValueError, AttributeError):
+            data = r.json().get("data")
+            ids = {str(m.get("id")).removeprefix("models/") for m in (data if isinstance(data, list) else []) if isinstance(m, dict)}
+        except (ValueError, TypeError, AttributeError):
             ids = set()
         if ids and self.model not in ids:
             return s.model_copy(update={"authenticated": True, "model_available": False, "message": f"Model '{self.model}' not listed by the endpoint."})

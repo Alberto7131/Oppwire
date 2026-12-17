@@ -55,8 +55,9 @@ class OllamaProvider:
             async with httpx.AsyncClient(timeout=10) as client:
                 r = await client.get(f"{self.base}/api/tags")
             r.raise_for_status()
-            names = {m.get("name") for m in r.json().get("models", [])}
-        except (httpx.HTTPError, ValueError):
+            models_payload = r.json().get("models")
+            names = {m.get("name") for m in (models_payload if isinstance(models_payload, list) else []) if isinstance(m, dict)}
+        except (httpx.HTTPError, ValueError, TypeError, AttributeError):
             return s.model_copy(update={"installed": False, "message": f"Ollama is not reachable at {self.base}.",
                                         "hint": "Install Ollama from ollama.com and start it."})
         s.installed = True
